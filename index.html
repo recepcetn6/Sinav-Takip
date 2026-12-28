@@ -2169,6 +2169,11 @@ function okulDbOku(okulId){
 }
 
 function okulDbKaydet(okulId, db){
+  if (db.salt_okunur){
+    alert('Geçmiş bir eğitim yılını görüntülüyorsunuz. Bu yılda değişiklik yapılamaz.\n\nDeğişiklik için üstten güncel yılı seçin.');
+    yilDegistir(db.aktif_yil);
+    return;
+  }
   _okulCache[okulId] = db;
   sayaclariEsitle(db);
   // O anki halin kopyası: sırada beklerken veri değişse de doğru hali gider
@@ -2186,7 +2191,7 @@ function okulDbSil(okulId){
 async function _sbOkulKaydet(okulId, db){
   const eski = _anlik[okulId] || anlikAl({});
   const yeni = anlikAl(db);
-  const p = { sil: {} };
+  const p = { sil: {}, yil: db.yil };
   let var_ = false;
 
   ['kullanicilar','denemeler','sonuclar'].forEach(function(t){
@@ -2322,8 +2327,7 @@ async function girisYap(){
   // iOS zoom'u sıfırla: login formu odak zoom'unu temizle
   try{var mv=document.querySelector('meta[name="viewport"]');if(mv){mv.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1');setTimeout(function(){mv.setAttribute('content','width=device-width,initial-scale=1');},300);}}catch(e){}
 
-  if (bulunan.rol === 'ogretmen' || bulunan.rol === 'yetkili') ogretmenBastir();
-  else ogrenciBastir();
+  rolEkraniBastir();
 
   // Lisans süresi yaklaşıyorsa uyarı göster
   if (durumSonuc.uyari){
@@ -2378,7 +2382,135 @@ function lisansUyariGoster(mesaj){
 function hataMesaj(m){const h=document.getElementById('g-hata');h.textContent=m;h.style.display='block';}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('giris-sayfasi').style.display!=='none')girisYap();});
 
+// ============================================================
+// EĞİTİM ÖĞRETİM YILI
+// ============================================================
+function rolEkraniBastir(){
+  if (OT.rol === 'ogrenci') ogrenciBastir();
+  else ogretmenBastir();
+  yilCubugu();
+}
+
+function htmlKacis(x){
+  return String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function yilCubugu(){
+  const eski = document.getElementById('yil-cubugu');
+  if (eski) eski.remove();
+  const ana = document.getElementById('ana-ekran');
+  const db = vt();
+  if (!ana || !db.yil) return;
+  const d = document.createElement('div');
+  d.id = 'yil-cubugu';
+  d.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 16px;font-size:13px;border-bottom:1px solid var(--card-border);';
+  let html = '<label for="yil-sec" style="font-weight:700"><i class="fas fa-calendar"></i> Eğitim Yılı</label>' +
+    '<select id="yil-sec" style="width:auto;padding:5px 10px">' +
+    (db.yillar || []).map(function(y){ return '<option value="' + htmlKacis(y) + '"' + (y === db.yil ? ' selected' : '') + '>' + htmlKacis(y) + '</option>'; }).join('') +
+    '</select>';
+  if (db.salt_okunur) html += '<span style="color:var(--accent);font-weight:700"><i class="fas fa-lock"></i> Geçmiş yıl — yalnızca görüntüleme</span>';
+  if (OT.rol === 'yetkili' && !db.salt_okunur){
+    html += '<span style="flex:1"></span>';
+    if (db.gecis_geri) html += '<button class="btn btn-o btn-sm" id="yil-geri-btn">Son yıl geçişini geri al</button>';
+    html += '<button class="btn btn-o btn-sm" id="yil-gec-btn"><i class="fas fa-forward"></i> Yeni eğitim yılına geç</button>';
+  }
+  d.innerHTML = html;
+  const nav = document.getElementById('nav-bar');
+  nav.parentNode.insertBefore(d, nav);
+  d.querySelector('#yil-sec').onchange = function(){ yilDegistir(this.value); };
+  const g = d.querySelector('#yil-gec-btn'); if (g) g.onclick = yilGecisAc;
+  const gr = d.querySelector('#yil-geri-btn'); if (gr) gr.onclick = yilGecisGeriAl;
+}
+
+async function yilDegistir(yil){
+  await _sbKuyruk;
+  let v;
+  try { v = await rpc('yil_verisi', { p_token: _token, p_yil: yil }); }
+  catch(e){ alert('Yıl yüklenemedi. Sayfayı yenileyip tekrar giriş yapın.'); return; }
+  const db = Object.assign({ _versiyon: 4, _sid: 0, _did: 0, _rsid: 0 }, v.veri);
+  _okulCache[AKTIF_OKUL_ID] = db;
+  _anlik[AKTIF_OKUL_ID] = anlikAl(db);
+  sayaclariEsitle(v.sayac);
+  INCELENEN_OGRENCI = null;
+  Object.keys(GRF).forEach(function(k){ try{ if(GRF[k]) GRF[k].destroy(); }catch(e){} delete GRF[k]; });
+  rolEkraniBastir();
+}
+
+function sonrakiSinif(sinif){
+  const n = parseInt(sinif, 10);
+  return isNaN(n) ? (sinif || '') : String(n + 1);
+}
+
+function yilGecisAc(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  const db = vt();
+  const ogr = db.kullanicilar.filter(function(u){ return u.rol === 'ogrenci'; }).sort(function(a,b){
+    return String(a.sinif||'').localeCompare(String(b.sinif||''),'tr',{numeric:true}) ||
+           String(a.sube||'').localeCompare(String(b.sube||''),'tr') ||
+           String(a.ogrenci_adi||'').localeCompare(String(b.ogrenci_adi||''),'tr');
+  });
+  const eski = db.aktif_yil.split('-').map(Number);
+  const yeni = (eski[0]+1) + '-' + (eski[1]+1);
+  const w = document.createElement('div');
+  w.id = 'yil-gecis';
+  w.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;padding:12px';
+  w.innerHTML = '<div style="background:var(--navy,#0f2236);border:1px solid var(--card-border);border-radius:12px;width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;padding:18px;gap:12px">' +
+    '<h2 style="font-size:18px">' + db.aktif_yil + ' → ' + yeni + '</h2>' +
+    '<p style="font-size:13px;color:var(--text-muted)">' + db.aktif_yil + ' sonuçları saklanır. Her öğrenci için kararı kontrol edin. 8. sınıflar mezun olarak işaretlendi; mezun ve ayrılanların giriş hesabı kapatılır, geçmiş sonuçları arşivde kalır.</p>' +
+    '<div style="overflow:auto;flex:1;border:1px solid var(--card-border);border-radius:8px"><table style="width:100%;font-size:13px"><thead><tr><th>No</th><th>Ad Soyad</th><th>Şimdi</th><th>Karar</th><th>Yeni şube</th></tr></thead><tbody>' +
+    ogr.map(function(u){
+      const mezun = parseInt(u.sinif, 10) >= 8;
+      return '<tr data-id="' + u.id + '" data-sinif="' + htmlKacis(u.sinif) + '">' +
+        '<td>' + htmlKacis(u.ogrenci_no) + '</td><td>' + htmlKacis(u.ogrenci_adi) + '</td>' +
+        '<td>' + htmlKacis(u.sinif) + '-' + htmlKacis(u.sube) + '</td>' +
+        '<td><select class="yg-karar" style="padding:3px 6px">' +
+          '<option value="gec"' + (mezun ? ' disabled' : ' selected') + '>' + htmlKacis(sonrakiSinif(u.sinif)) + '. sınıfa geç</option>' +
+          '<option value="tekrar">Sınıf tekrarı</option>' +
+          '<option value="ayril"' + (mezun ? ' selected' : '') + '>' + (mezun ? 'Mezun' : 'Ayrıldı / nakil') + '</option></select></td>' +
+        '<td><input class="yg-sube" value="' + htmlKacis(u.sube) + '" style="width:60px;padding:3px 6px"></td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<div id="yg-ozet" style="font-size:13px"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-o btn-sm" id="yg-iptal">Vazgeç</button>' +
+    '<button class="btn btn-sm" id="yg-onay" style="background:var(--accent);color:#000">' + yeni + ' yılına geç</button></div></div>';
+  document.body.appendChild(w);
+  function kararlar(){
+    return Array.from(w.querySelectorAll('tbody tr')).map(function(tr){
+      const karar = tr.querySelector('.yg-karar').value;
+      return { id: Number(tr.dataset.id), karar: karar,
+        sinif: karar === 'gec' ? sonrakiSinif(tr.dataset.sinif) : tr.dataset.sinif,
+        sube: tr.querySelector('.yg-sube').value.trim() };
+    });
+  }
+  function ozet(){
+    const k = kararlar(), say = function(x){ return k.filter(function(r){ return r.karar === x; }).length; };
+    w.querySelector('#yg-ozet').textContent = say('gec') + ' öğrenci üst sınıfa, ' + say('tekrar') + ' sınıf tekrarı, ' + say('ayril') + ' mezun/ayrılan';
+  }
+  ozet();
+  w.querySelector('tbody').addEventListener('change', ozet);
+  w.querySelector('#yg-iptal').onclick = function(){ w.remove(); };
+  w.querySelector('#yg-onay').onclick = async function(){
+    if (!confirm(yeni + ' eğitim yılına geçilsin mi?\n\n' + w.querySelector('#yg-ozet').textContent)) return;
+    this.disabled = true;
+    await _sbKuyruk;
+    try { await rpc('yil_gecis', { p_token: _token, p: kararlar() }); }
+    catch(e){ this.disabled = false; alert('Geçiş yapılamadı: ' + (e.message || e)); return; }
+    w.remove();
+    await yilDegistir(yeni);
+    alert(yeni + ' eğitim yılı başladı. Yeni öğrencileri Excel ile ekleyebilirsiniz.');
+  };
+}
+
+async function yilGecisGeriAl(){
+  if (!confirm('Son yıl geçişi geri alınsın mı?\n\nÖğrenciler eski sınıflarına döner.')) return;
+  await _sbKuyruk;
+  let yil;
+  try { yil = await rpc('yil_gecis_geri', { p_token: _token }); }
+  catch(e){ alert('Geri alınamadı: ' + (e.message || e)); return; }
+  await yilDegistir(yil);
+}
+
 function cikisYap(){
+  ['yil-cubugu','yil-gecis'].forEach(function(id){ const el = document.getElementById(id); if (el) el.remove(); });
   if (_token){
     const t = _token;
     sbSirala(() => rpc('cikis', { p_token: t }));
