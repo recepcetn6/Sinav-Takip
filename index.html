@@ -2020,6 +2020,43 @@ function demoAdminVeri(){
 let _adminCache = null;
 let _okulCache = {};
 
+// Kayıtlar sunucuya sırayla gönderilir (biri bitmeden diğeri başlamaz)
+let _sbKuyruk = Promise.resolve();
+let _token = null;              // sunucunun verdiği oturum anahtarı
+let _anlik = {};                // okul id -> sunucudaki son hal (değişenleri bulmak için)
+let _anlikOkullar = {};
+let _sonId = { _sid: 0, _did: 0, _rsid: 0 };  // id'ler tüm okullar için ortak
+
+function sbSirala(is){
+  _sbKuyruk = _sbKuyruk.then(is).catch(function(e){
+    console.error('[SB] Kayıt hatası:', e);
+    const mesaj = e.message === 'OTURUM' ? 'Oturum süreniz doldu.' : (e.message || e);
+    alert('DİKKAT: Değişiklik kaydedilemedi!\n\n' + mesaj + '\n\nSayfayı yenileyip tekrar giriş yapın.');
+  });
+}
+
+async function rpc(ad, veri){
+  const sonuc = await sb.rpc(ad, veri);
+  if (sonuc.error) throw sonuc.error;
+  return sonuc.data;
+}
+
+function sayaclariEsitle(db){
+  const hepsi = Object.values(_okulCache).concat(db || []);
+  Object.keys(_sonId).forEach(function(k){
+    hepsi.forEach(function(o){ _sonId[k] = Math.max(_sonId[k], o[k] || 0); });
+    hepsi.forEach(function(o){ o[k] = _sonId[k]; });
+  });
+}
+
+function anlikAl(db){
+  const a = { ayarlar: JSON.stringify(db.ayarlar || {}), fotolar: Object.assign({}, db.ogrenci_fotolari) };
+  ['kullanicilar','denemeler','sonuclar'].forEach(function(t){
+    a[t] = new Map((db[t] || []).map(function(r){ return [r.id, JSON.stringify(r)]; }));
+  });
+  return a;
+}
+
 function adminDbOku(){
   if (!_adminCache) _adminCache = demoAdminVeri();
   return _adminCache;
@@ -2027,24 +2064,13 @@ function adminDbOku(){
 
 function adminDbKaydet(db){
   _adminCache = db;
-  _sbAdminKaydet(db).catch(e => console.error('[SB] Admin kayıt hatası:', e));
-}
-
-async function _sbAdminKaydet(db){
-  if (db.okullar && db.okullar.length > 0){
-    await sb.from('okullar').upsert(db.okullar.map(o => ({
-      id: o.id, kod: o.kod, ad: o.ad, il: o.il||'', ilce: o.ilce||'',
-      yetkili_ad: o.yetkili_ad||'', telefon: o.telefon||'', eposta: o.eposta||'',
-      yetkili_kullanici_adi: o.yetkili_kullanici_adi||'',
-      lisans_baslangic: o.lisans_baslangic||null, lisans_bitis: o.lisans_bitis||null,
-      durum: o.durum||'aktif', notlar: o.notlar||''
-    })));
-  }
-  if (db.admin_kullanicilar && db.admin_kullanicilar.length > 0){
-    await sb.from('admin_kullanicilar').upsert(db.admin_kullanicilar.map(u => ({
-      id: u.id, kullanici_adi: u.kullanici_adi, sifre: u.sifre, ad: u.ad||''
-    })));
-  }
+  const degisen = (db.okullar || []).filter(function(o){ return _anlikOkullar[o.id] !== JSON.stringify(o); });
+  if (!degisen.length) return;
+  const kopya = JSON.parse(JSON.stringify(degisen));
+  sbSirala(async function(){
+    await rpc('okullar_kaydet', { p_token: _token, p: kopya });
+    kopya.forEach(function(o){ _anlikOkullar[o.id] = JSON.stringify(o); });
+  });
 }
 
 // ============================================================
@@ -2109,7 +2135,7 @@ function okulDemoVeri(okulAdi, demoDoluMu){
     kullanicilar: [],
     denemeler: [],
     sonuclar: [],
-    _sid: 0, _did: 0, _rsid: 0
+    _sid: _sonId._sid, _did: _sonId._did, _rsid: _sonId._rsid
   };
   // demoDoluMu=true ise mevcut örnek veriyi kullan (demo okul için)
   if (demoDoluMu){
@@ -2144,37 +2170,42 @@ function okulDbOku(okulId){
 
 function okulDbKaydet(okulId, db){
   _okulCache[okulId] = db;
-  _sbOkulKaydet(okulId, db).catch(e => console.error('[SB] Okul kayıt hatası:', e));
+  sayaclariEsitle(db);
+  // O anki halin kopyası: sırada beklerken veri değişse de doğru hali gider
+  const kopya = JSON.parse(JSON.stringify(db));
+  sbSirala(() => _sbOkulKaydet(okulId, kopya));
 }
 
 function okulDbSil(okulId){
   delete _okulCache[okulId];
-  sb.from('okullar').delete().eq('id', okulId).then().catch(e => console.error('[SB] Okul silme hatası:', e));
+  delete _anlik[okulId];
+  sbSirala(() => rpc('okul_sil', { p_token: _token, p_okul_id: okulId }));
 }
 
+// Yalnızca değişen ve silinen kayıtları gönderir
 async function _sbOkulKaydet(okulId, db){
-  // Ayarlar
-  if (db.ayarlar){
-    await sb.from('ayarlar').upsert({ okul_id: okulId, kurum_adi: db.ayarlar.kurum_adi||'', kurum_logo: db.ayarlar.kurum_logo||null });
-  }
-  // Kullanicilar
-  if (db.kullanicilar && db.kullanicilar.length > 0){
-    await sb.from('kullanicilar').upsert(db.kullanicilar.map(u => ({
-      id: u.id, okul_id: okulId, kullanici_adi: u.kullanici_adi, sifre: u.sifre,
-      rol: u.rol, ogrenci_no: u.ogrenci_no||null, ogrenci_adi: u.ogrenci_adi||null,
-      sinif: u.sinif||null, sube: u.sube||null
-    })));
-  }
-  // Denemeler
-  if (db.denemeler && db.denemeler.length > 0){
-    await sb.from('denemeler').upsert(db.denemeler.map(d => ({
-      id: d.id, okul_id: okulId, deneme_adi: d.deneme_adi, tarih: d.tarih||null
-    })));
-  }
-  // Sonuclar
-  if (db.sonuclar && db.sonuclar.length > 0){
-    await sb.from('sonuclar').upsert(db.sonuclar.map(s => ({ ...s, okul_id: okulId })));
-  }
+  const eski = _anlik[okulId] || anlikAl({});
+  const yeni = anlikAl(db);
+  const p = { sil: {} };
+  let var_ = false;
+
+  ['kullanicilar','denemeler','sonuclar'].forEach(function(t){
+    p[t] = (db[t] || []).filter(function(r){ return eski[t].get(r.id) !== yeni[t].get(r.id); });
+    p.sil[t] = Array.from(eski[t].keys()).filter(function(id){ return !yeni[t].has(id); });
+    if (p[t].length || p.sil[t].length) var_ = true;
+  });
+  if (eski.ayarlar !== yeni.ayarlar){ p.ayarlar = db.ayarlar; var_ = true; }
+  p.fotolar = {};
+  Object.keys(yeni.fotolar).forEach(function(no){
+    if (eski.fotolar[no] !== yeni.fotolar[no]){ p.fotolar[no] = yeni.fotolar[no]; var_ = true; }
+  });
+  p.sil.fotolar = Object.keys(eski.fotolar).filter(function(no){ return !(no in yeni.fotolar); });
+  if (p.sil.fotolar.length) var_ = true;
+  if (!var_) return;
+
+  const sayac = await rpc('kaydet', { p_token: _token, p_okul_id: okulId, p: p });
+  _anlik[okulId] = yeni;
+  sayaclariEsitle(sayac);
 }
 
 // Mevcut kod uyumluluğu için vt() ve vtKaydet() — aktif okulun verisini döndürür
@@ -2214,56 +2245,68 @@ let OT=null;
 // GRAFİK INSTANCE'LARI — destroy için saklanır
 let GRF={};
 
-function girisYap(){
-  const kod = (document.getElementById('g-okul-kod').value || '').trim();
+let _girisSuruyor = false;
+
+// Sunucudan gelen veriyi belleğe yerleştir
+function veriYukle(v){
+  _token = v.token;
+  _okulCache = {}; _anlik = {}; _anlikOkullar = {};
+  _sonId = { _sid: 0, _did: 0, _rsid: 0 };
+  const okullar = v.okullar || [];
+  _adminCache = {
+    _versiyon: 1,
+    admin_kullanicilar: v.admin_kullanicilar || [],
+    okullar: okullar,
+    _okul_id: Math.max(0, ...okullar.map(function(o){ return o.id; }))
+  };
+  okullar.forEach(function(o){ _anlikOkullar[o.id] = JSON.stringify(o); });
+  Object.keys(v.okul_verileri || {}).forEach(function(id){
+    const db = Object.assign({ _versiyon: 4, _sid: 0, _did: 0, _rsid: 0 }, v.okul_verileri[id]);
+    _okulCache[id] = db;
+    _anlik[id] = anlikAl(db);
+  });
+  sayaclariEsitle(v.sayac);
+}
+
+async function girisYap(){
+  if (_girisSuruyor) return;
+  const kod = okulKoduNormalize((document.getElementById('g-okul-kod').value || '').trim());
   const ku = document.getElementById('g-kullanici').value.trim();
   const si = document.getElementById('g-sifre').value.trim();
   if (!ku || !si){ hataMesaj('Lütfen kullanıcı adı ve şifreyi girin!'); return; }
-  const h = sha256(si);
 
-  // 1) Okul kodu boşsa: sadece admin hesabı arar
-  var admDb = adminDbOku();
+  const girisBtn = document.getElementById('giris-btn');
+  _girisSuruyor = true; if (girisBtn) girisBtn.disabled = true;
+  let v;
+  try {
+    v = await rpc('giris', { p_kod: kod, p_kullanici: ku, p_sifre: sha256(si) });
+  } catch(e){
+    console.error('[SB] Giriş hatası:', e);
+    hataMesaj('Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+    return;
+  } finally {
+    _girisSuruyor = false; if (girisBtn) girisBtn.disabled = false;
+  }
+  if (v.hata){ hataMesaj(v.hata); return; }
 
-  if (!kod){
-    var adminUser = admDb.admin_kullanicilar.find(function(u){ return u.kullanici_adi === ku && u.sifre === h; });
-    if (adminUser){
-      // Admin oturumu
-      OT = { rol:'admin', kullanici_adi: adminUser.kullanici_adi, ad: adminUser.ad };
-      AKTIF_OKUL_ID = null;
-      // Son okul kodunu hatırla — admin için temizleme yapma
-      document.getElementById('giris-sayfasi').style.display='none';
-      document.getElementById('ana-ekran').style.display='flex';
-      document.getElementById('h-kullanici').textContent = adminUser.ad || ku;
-      document.getElementById('g-hata').style.display='none';
-      adminBastir();
-      return;
-    }
-    // Admin kullanıcı bulunamadı — okul kodu gerekli
-    hataMesaj('Lütfen okul kodunuzu girin (sistemde tanımlı bir okula bağlı değilseniz, yöneticiyle iletişime geçin).');
+  // Bekleyen bir kayıt kalmışsa bitsin, sonra veriyi yerleştir
+  await _sbKuyruk;
+  veriYukle(v);
+
+  if (v.rol === 'admin'){
+    OT = { rol:'admin', kullanici_adi: v.kullanici_adi, ad: v.ad };
+    AKTIF_OKUL_ID = null;
+    document.getElementById('giris-sayfasi').style.display='none';
+    document.getElementById('ana-ekran').style.display='flex';
+    document.getElementById('h-kullanici').textContent = v.ad || ku;
+    document.getElementById('g-hata').style.display='none';
+    adminBastir();
     return;
   }
 
-  // 2) Okul kodu girilmiş — okulu bul
-  var okul = okulKoduBul(admDb, kod);
-  if (!okul){
-    hataMesaj('Girdiğiniz okul kodu sistemde bulunamadı: "' + okulKoduNormalize(kod) + '"');
-    return;
-  }
-
-  // 3) Lisans/durum kontrolü
-  var durumSonuc = okulLisansDurumu(okul);
-  if (!durumSonuc.giris_izinli){
-    hataMesaj(durumSonuc.mesaj);
-    return;
-  }
-
-  // 4) Sadece bu okulun kullanıcılarını ara
-  var odb = okulDbOku(okul.id);
-  var bulunan = odb.kullanicilar.find(function(u){ return u.kullanici_adi === ku && u.sifre === h; });
-  if (!bulunan){
-    hataMesaj('Kullanıcı adı veya şifre hatalı!');
-    return;
-  }
+  const okul = _adminCache.okullar[0];
+  const durumSonuc = okulLisansDurumu(okul);
+  const bulunan = { rol: v.rol, kullanici_adi: v.kullanici_adi, ogrenci_no: v.ogrenci_no };
 
   // Oturum aç
   AKTIF_OKUL_ID = okul.id;
@@ -2335,76 +2378,12 @@ function lisansUyariGoster(mesaj){
 function hataMesaj(m){const h=document.getElementById('g-hata');h.textContent=m;h.style.display='block';}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('giris-sayfasi').style.display!=='none')girisYap();});
 
-// ============================================================
-// SUPABASE STARTUP — tüm veriyi Supabase'den belleğe yükle
-// ============================================================
-async function sbInit(){
-  const girisBtn = document.getElementById('giris-btn');
-  const yuklemeMesaj = document.createElement('div');
-  yuklemeMesaj.id = 'sb-yukleme';
-  yuklemeMesaj.style.cssText = 'text-align:center;padding:12px;color:var(--text-muted);font-size:13px;';
-  yuklemeMesaj.textContent = 'Bağlanıyor...';
-  const girisForm = document.querySelector('.giris-kart');
-  if (girisForm) girisForm.appendChild(yuklemeMesaj);
-  if (girisBtn) girisBtn.disabled = true;
-
-  try {
-    const [
-      { data: okullar },
-      { data: adminKullanicilar },
-      { data: kullanicilar },
-      { data: denemeler },
-      { data: sonuclar },
-      { data: ayarlarListesi }
-    ] = await Promise.all([
-      sb.from('okullar').select('*'),
-      sb.from('admin_kullanicilar').select('*'),
-      sb.from('kullanicilar').select('*'),
-      sb.from('denemeler').select('*'),
-      sb.from('sonuclar').select('*'),
-      sb.from('ayarlar').select('*')
-    ]);
-
-    // Admin cache
-    _adminCache = {
-      _versiyon: 1,
-      admin_kullanicilar: adminKullanicilar || [],
-      okullar: okullar || [],
-      _okul_id: Math.max(0, ...((okullar||[]).map(o => o.id)))
-    };
-
-    // Okul cache — her okul için veriyi grupla
-    (okullar || []).forEach(function(okul){
-      var okulaAit = function(arr, key){ return (arr||[]).filter(function(r){ return r[key||'okul_id'] === okul.id; }); };
-      var ayar = (ayarlarListesi||[]).find(function(a){ return a.okul_id === okul.id; });
-      var okKullanicilar = okulaAit(kullanicilar);
-      var okDenemeler = okulaAit(denemeler);
-      var okSonuclar = okulaAit(sonuclar);
-      _okulCache[okul.id] = {
-        _versiyon: 4,
-        ayarlar: ayar ? { kurum_adi: ayar.kurum_adi, kurum_logo: ayar.kurum_logo } : { kurum_adi: okul.ad, kurum_logo: null },
-        ogrenci_fotolari: {},
-        kullanicilar: okKullanicilar,
-        denemeler: okDenemeler,
-        sonuclar: okSonuclar,
-        _sid: Math.max(0, ...okKullanicilar.map(function(u){ return u.id; }), 0),
-        _did: Math.max(0, ...okDenemeler.map(function(d){ return d.id; }), 0),
-        _rsid: Math.max(0, ...okSonuclar.map(function(s){ return s.id; }), 0)
-      };
-    });
-
-    yuklemeMesaj.remove();
-    if (girisBtn) girisBtn.disabled = false;
-  } catch(err){
-    console.error('[SB] Bağlantı hatası:', err);
-    yuklemeMesaj.textContent = 'Bağlantı hatası! Sayfayı yenileyin.';
-    yuklemeMesaj.style.color = 'var(--danger)';
-  }
-}
-
-sbInit();
-
 function cikisYap(){
+  if (_token){
+    const t = _token;
+    sbSirala(() => rpc('cikis', { p_token: t }));
+    sbSirala(function(){ if (_token === t){ _token = null; _okulCache = {}; _anlik = {}; _adminCache = null; } });
+  }
   OT=null;
   INCELENEN_OGRENCI=null;
   AKTIF_OKUL_ID=null;
@@ -3983,7 +3962,7 @@ function profilYukle(){
   document.getElementById('prf-mesaj').innerHTML = '';
 }
 
-function profilSifreDegistir(){
+async function profilSifreDegistir(){
   var mesaj = document.getElementById('prf-mesaj');
   if (!OT){
     mesaj.innerHTML = '<div class="alert a-k"><i class="fas fa-exclamation"></i> Oturum açık değil!</div>';
@@ -4015,22 +3994,14 @@ function profilSifreDegistir(){
     return;
   }
 
-  var db = vt();
-  var u = db.kullanicilar.find(function(k){ return k.kullanici_adi === OT.kullanici_adi; });
-  if (!u){
-    mesaj.innerHTML = '<div class="alert a-k"><i class="fas fa-exclamation"></i> Hesap bulunamadı!</div>';
+  var sonuc;
+  try {
+    sonuc = await rpc('sifre_degistir', { p_token: _token, p_mevcut: sha256(mevcut), p_yeni: sha256(yeni) });
+  } catch(e){ sonuc = 'Şifre değiştirilemedi. Sayfayı yenileyip tekrar giriş yapın.'; }
+  if (sonuc){
+    mesaj.innerHTML = '<div class="alert a-k"><i class="fas fa-exclamation"></i> ' + sonuc + '</div>';
     return;
   }
-
-  // Mevcut şifre kontrolü
-  if (u.sifre !== sha256(mevcut)){
-    mesaj.innerHTML = '<div class="alert a-k"><i class="fas fa-exclamation"></i> Mevcut şifreniz yanlış!</div>';
-    return;
-  }
-
-  // Kaydet
-  u.sifre = sha256(yeni);
-  vtKaydet(db);
 
   mesaj.innerHTML = '<div class="alert a-y"><i class="fas fa-check-circle"></i> Şifreniz başarıyla değiştirildi!</div>';
   // Formu temizle
@@ -5408,7 +5379,7 @@ function adminAyarlarYukle(){
   document.getElementById('adm-sifre-mesaj').innerHTML = '';
 }
 
-function adminSifreDegistir(){
+async function adminSifreDegistir(){
   if (!OT || OT.rol !== 'admin') return;
   var mevcut = document.getElementById('adm-sifre-mevcut').value;
   var yeni = document.getElementById('adm-sifre-yeni').value;
@@ -5419,13 +5390,11 @@ function adminSifreDegistir(){
   if (yeni.length < 6){ m.innerHTML='<div class="alert a-k"><i class="fas fa-exclamation"></i> Yeni şifre en az 6 karakter olmalıdır!</div>'; return; }
   if (yeni !== yeni2){ m.innerHTML='<div class="alert a-k"><i class="fas fa-exclamation"></i> Yeni şifreler eşleşmiyor!</div>'; return; }
 
-  var admDb = adminDbOku();
-  var u = admDb.admin_kullanicilar.find(function(x){ return x.kullanici_adi === OT.kullanici_adi; });
-  if (!u){ m.innerHTML='<div class="alert a-k"><i class="fas fa-exclamation"></i> Hesap bulunamadı!</div>'; return; }
-  if (u.sifre !== sha256(mevcut)){ m.innerHTML='<div class="alert a-k"><i class="fas fa-exclamation"></i> Mevcut şifreniz hatalı!</div>'; return; }
-
-  u.sifre = sha256(yeni);
-  adminDbKaydet(admDb);
+  var sonuc;
+  try {
+    sonuc = await rpc('sifre_degistir', { p_token: _token, p_mevcut: sha256(mevcut), p_yeni: sha256(yeni) });
+  } catch(e){ sonuc = 'Şifre değiştirilemedi. Sayfayı yenileyip tekrar giriş yapın.'; }
+  if (sonuc){ m.innerHTML='<div class="alert a-k"><i class="fas fa-exclamation"></i> ' + sonuc + '</div>'; return; }
   ['adm-sifre-mevcut','adm-sifre-yeni','adm-sifre-yeni2'].forEach(function(k){ document.getElementById(k).value=''; });
   m.innerHTML = '<div class="alert a-y"><i class="fas fa-check-circle"></i> Admin şifresi başarıyla değiştirildi.</div>';
 }
