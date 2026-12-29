@@ -759,6 +759,27 @@ input[type="file"]:hover{border-color:var(--accent);}
 #db-tip .tip-lbl{color:var(--text-muted);}
 #db-tip .tip-val{font-weight:700;color:var(--white);}
 #db-tip .tip-fark{display:flex;justify-content:space-between;gap:24px;font-size:11px;padding-top:7px;border-top:1px solid rgba(255,255,255,.06);margin-top:3px;}
+
+.dn-arac{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.dn-arac input,.dn-arac select{font-family:'Sora',sans-serif;font-size:13px;padding:8px 11px;background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text)}
+.dn-arac input{flex:1;min-width:180px}
+#dn-duzen-butonlar{display:flex;gap:6px}
+.dn-cipler{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.dn-cip{font-family:'Sora',sans-serif;font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:20px;border:1px solid var(--card-border);background:transparent;color:var(--text-muted);cursor:pointer}
+.dn-cip.aktif{background:var(--accent);border-color:var(--accent);color:var(--navy)}
+.dn-grup{--dn-renk:#8fa4bc;margin-bottom:14px}
+.dn-d5{--dn-renk:#4da8e8}.dn-d6{--dn-renk:#27c08a}.dn-d7{--dn-renk:#b98cf0}.dn-d8{--dn-renk:#e8a838}
+.dn-grup-bas{display:flex;align-items:center;gap:9px;width:100%;font-family:'Sora',sans-serif;font-size:14px;font-weight:700;color:var(--dn-renk);background:none;border:0;border-bottom:2px solid var(--dn-renk);padding:6px 2px;cursor:pointer;text-align:left}
+.dn-grup-bas span{font-size:12px;font-weight:500;color:var(--text-muted)}
+.dn-sat{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 12px;margin-top:7px;background:var(--input-bg);border:1px solid var(--card-border);border-left:4px solid var(--dn-renk);border-radius:8px}
+.dn-bilgi{flex:1;min-width:180px}
+.dn-ad{font-weight:600;font-size:14px}
+.dn-alt{font-size:12px;color:var(--text-muted);margin-top:3px}
+.dn-islem{display:flex;gap:6px;flex-wrap:wrap}
+.dn-islem button:disabled{opacity:.3;cursor:default}
+.dn-tut{color:var(--text-muted);cursor:grab}
+.dn-sat[draggable="true"]{cursor:grab}
+.dn-bos{text-align:center;color:var(--text-muted);padding:30px}
 </style>
 </head>
 <body>
@@ -976,10 +997,18 @@ input[type="file"]:hover{border-color:var(--accent);}
     <div class="sayfa" id="sayfa-denemeler">
       <div class="kart">
         <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-clipboard-list"></i> Tüm Denemeler</div></div>
-        <div class="tablo-kap">
-          <table><thead><tr><th>Deneme Adı</th><th>Tarih</th><th>Öğrenci Sayısı</th><th>İşlemler</th></tr></thead>
-          <tbody id="denemeler-tbody"></tbody></table>
+        <div class="dn-arac">
+          <input type="search" id="dn-ara" placeholder="Deneme adı ara..." oninput="dnCiz()">
+          <select id="dn-sirala" onchange="dnCiz()">
+            <option value="ozel">Benim sıralamam</option>
+            <option value="yeni">Tarih: yeniden eskiye</option>
+            <option value="eski">Tarih: eskiden yeniye</option>
+            <option value="ad">Ada göre (A-Z)</option>
+          </select>
+          <span id="dn-duzen-butonlar"></span>
         </div>
+        <div class="dn-cipler" id="dn-cipler"></div>
+        <div id="dn-liste"></div>
       </div>
     </div>
 
@@ -5622,21 +5651,156 @@ function denemeEkle(){
   alert('Deneme oluşturuldu!');panelYukle();
 }
 
+// Denemeler ekranı: sınıf düzeyine göre gruplama, filtre, arama ve elle sıralama
+var DN_FILTRE = 'tumu';
+var DN_KAPALI = {};
+var DN_TASLAK = null;   // sıralama düzenlenirken deneme id'leri (null = düzenleme yok)
+var DN_SURUKLENEN = null;
+
+// Denemenin düzeyleri: önce kayıtlı seçim, yoksa katılan öğrenciler, o da yoksa deneme adı
+function dnDuzeyler(d, db){
+  var liste = denemeSiniflari(d);
+  if (liste.length && liste.length < SINIF_DUZEYLERI.length) return liste.slice().sort(function(a,b){return a-b;});
+  var bulunan = {};
+  db.sonuclar.forEach(function(s){
+    if (s.deneme_id !== d.id) return;
+    var n = ogrSinifDuzey(s);
+    if (n) bulunan[n] = true;
+  });
+  var sonuc = Object.keys(bulunan).map(Number).sort(function(a,b){return a-b;});
+  if (sonuc.length) return sonuc;
+  var m = String(d.deneme_adi||'').toLocaleLowerCase('tr').match(/([5-8])\s*\.?\s*s[ıi]n[ıi]f/);
+  return m ? [Number(m[1])] : [];
+}
+
+// Elle verilen sıra; henüz sırası olmayan (yeni) denemeler en üstte
+function dnOzelSira(a,b){
+  var x = a.sira || 0, y = b.sira || 0;
+  return x !== y ? x - y : b.id - a.id;
+}
+
+function dnSiraliListe(db){
+  var tur = document.getElementById('dn-sirala').value;
+  var liste = db.denemeler.slice();
+  if (DN_TASLAK) return liste.sort(function(a,b){ return DN_TASLAK.indexOf(a.id) - DN_TASLAK.indexOf(b.id); });
+  if (tur === 'ad') return liste.sort(function(a,b){ return a.deneme_adi.localeCompare(b.deneme_adi,'tr',{numeric:true}); });
+  if (tur === 'yeni' || tur === 'eski') return liste.sort(function(a,b){
+    var f = new Date(a.tarih||0) - new Date(b.tarih||0) || a.id - b.id;
+    return tur === 'yeni' ? -f : f;
+  });
+  return liste.sort(dnOzelSira);
+}
+
 function denemeleriYukle(){
-  const db=vt();
-  const yetkili=yetkiliMi();
-  const tbody=document.getElementById('denemeler-tbody');
-  if(!db.denemeler.length){tbody.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:30px">Henüz deneme bulunmuyor</td></tr>';return;}
-  tbody.innerHTML=[...db.denemeler].reverse().map(d=>{
-    const say=db.sonuclar.filter(s=>s.deneme_id===d.id).length;
-    return`<tr>
-      <td><strong>${d.deneme_adi}</strong></td><td>${fTarih(d.tarih)}</td>
-      <td><span class="badge b-m"><i class="fas fa-users"></i> ${say} öğrenci</span></td>
-      <td><div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-o btn-sm" onclick="sonuclariGor(${d.id},'${d.deneme_adi}')"><i class="fas fa-eye"></i> Sonuçlar</button>
-        <button class="btn btn-mavi btn-sm" onclick="denemeYazdirId(${d.id})"><i class="fas fa-print"></i> Yazdır</button>
-        ${yetkili ? `<button class="btn btn-d btn-sm" onclick="denemeSilId(${d.id})" title="Denemeyi sil"><i class="fas fa-trash"></i></button>` : ''}
-      </div></td></tr>`;}).join('');
+  DN_TASLAK = null;
+  dnCiz();
+}
+
+function dnCiz(){
+  var db = vt();
+  var yetkili = yetkiliMi();
+  var ara = document.getElementById('dn-ara').value.trim().toLocaleLowerCase('tr');
+  var tumu = dnSiraliListe(db);
+  var duzey = {};
+  tumu.forEach(function(d){ duzey[d.id] = dnDuzeyler(d, db); });
+
+  // Sınıf filtresi düğmeleri
+  var cipler = [['tumu','Tümü',tumu.length]];
+  SINIF_DUZEYLERI.forEach(function(n){
+    var say = tumu.filter(function(d){ return duzey[d.id].indexOf(n) >= 0; }).length;
+    if (say) cipler.push([String(n), n + '. Sınıf', say]);
+  });
+  if (!cipler.some(function(c){ return c[0] === DN_FILTRE; })) DN_FILTRE = 'tumu';
+  document.getElementById('dn-cipler').innerHTML = cipler.map(function(c){
+    return '<button class="dn-cip' + (c[0] === DN_FILTRE ? ' aktif' : '') + '" onclick="dnFiltrele(\'' + c[0] + '\')">' + c[1] + ' (' + c[2] + ')</button>';
+  }).join('');
+
+  document.getElementById('dn-sirala').disabled = !!DN_TASLAK;
+  var butonlar = '';
+  if (yetkili && !db.salt_okunur && tumu.length > 1){
+    butonlar = DN_TASLAK
+      ? '<button class="btn btn-mavi btn-sm" onclick="dnSiraKaydet()"><i class="fas fa-check"></i> Sırayı Kaydet</button><button class="btn btn-o btn-sm" onclick="denemeleriYukle()">Vazgeç</button>'
+      : '<button class="btn btn-o btn-sm" onclick="dnDuzenle()"><i class="fas fa-sort"></i> Sırayı Düzenle</button>';
+  }
+  document.getElementById('dn-duzen-butonlar').innerHTML = butonlar;
+
+  var gorunen = tumu.filter(function(d){
+    if (DN_FILTRE !== 'tumu' && duzey[d.id].indexOf(Number(DN_FILTRE)) < 0) return false;
+    return !ara || d.deneme_adi.toLocaleLowerCase('tr').indexOf(ara) >= 0;
+  });
+  var kap = document.getElementById('dn-liste');
+  if (!gorunen.length){
+    kap.innerHTML = '<div class="dn-bos">' + (db.denemeler.length ? 'Aramanıza uyan deneme yok' : 'Henüz deneme bulunmuyor') + '</div>';
+    return;
+  }
+
+  var gruplar = DN_FILTRE !== 'tumu'
+    ? [{ k: DN_FILTRE, ad: DN_FILTRE + '. Sınıf', liste: gorunen }]
+    : SINIF_DUZEYLERI.map(function(n){
+        return { k: String(n), ad: n + '. Sınıf', liste: gorunen.filter(function(d){ return duzey[d.id].length === 1 && duzey[d.id][0] === n; }) };
+      }).concat({ k: 'genel', ad: 'Genel / Birden fazla sınıf', liste: gorunen.filter(function(d){ return duzey[d.id].length !== 1; }) })
+        .filter(function(g){ return g.liste.length; });
+
+  kap.innerHTML = gruplar.map(function(g){
+    // Arama ve sıralama sırasında gruplar hep açık
+    var kapali = DN_KAPALI[g.k] && !ara && !DN_TASLAK;
+    var satirlar = kapali ? '' : g.liste.map(function(d, i){
+      var say = db.sonuclar.filter(function(s){ return s.deneme_id === d.id; }).length;
+      var rozet = duzey[d.id].length > 1 ? ' · ' + duzey[d.id].join(', ') + '. sınıflar' : '';
+      var islem;
+      if (DN_TASLAK){
+        islem = '<button class="btn btn-o btn-sm" title="Yukarı taşı" ' + (i ? 'onclick="dnTasi(' + d.id + ',' + g.liste[i-1].id + ')"' : 'disabled') + '><i class="fas fa-arrow-up"></i></button>' +
+                '<button class="btn btn-o btn-sm" title="Aşağı taşı" ' + (i < g.liste.length-1 ? 'onclick="dnTasi(' + d.id + ',' + g.liste[i+1].id + ')"' : 'disabled') + '><i class="fas fa-arrow-down"></i></button>';
+      } else {
+        islem = '<button class="btn btn-o btn-sm" onclick="dnSonuclar(' + d.id + ')"><i class="fas fa-eye"></i> Sonuçlar</button>' +
+                '<button class="btn btn-mavi btn-sm" onclick="denemeYazdirId(' + d.id + ')"><i class="fas fa-print"></i> Yazdır</button>' +
+                (yetkili && !db.salt_okunur ? '<button class="btn btn-d btn-sm" onclick="denemeSilId(' + d.id + ')" title="Denemeyi sil"><i class="fas fa-trash"></i></button>' : '');
+      }
+      var surukle = DN_TASLAK ? ' draggable="true" ondragstart="DN_SURUKLENEN=' + d.id + ';event.dataTransfer.setData(\'text\',\'\')" ondragover="event.preventDefault()" ondrop="event.preventDefault();dnTasi(DN_SURUKLENEN,' + d.id + ')"' : '';
+      return '<div class="dn-sat"' + surukle + '>' +
+               (DN_TASLAK ? '<i class="fas fa-grip-vertical dn-tut"></i>' : '') +
+               '<div class="dn-bilgi"><div class="dn-ad">' + htmlKacis(d.deneme_adi) + '</div>' +
+               '<div class="dn-alt">' + (fTarih(d.tarih) || 'Tarih yok') + ' · ' + (say ? say + ' öğrenci' : 'Sonuç yüklenmemiş') + rozet + '</div></div>' +
+               '<div class="dn-islem">' + islem + '</div></div>';
+    }).join('');
+    return '<div class="dn-grup dn-d' + g.k + '">' +
+             '<button class="dn-grup-bas" onclick="dnGrupAcKapa(\'' + g.k + '\')"><i class="fas fa-chevron-' + (kapali ? 'right' : 'down') + '"></i> ' + g.ad + ' <span>' + g.liste.length + ' deneme</span></button>' +
+             satirlar + '</div>';
+  }).join('');
+}
+
+function dnFiltrele(k){ DN_FILTRE = k; dnCiz(); }
+function dnGrupAcKapa(k){ DN_KAPALI[k] = !DN_KAPALI[k]; dnCiz(); }
+
+function dnSonuclar(id){
+  var d = vt().denemeler.find(function(x){ return x.id === id; });
+  if (d) sonuclariGor(id, d.deneme_adi);
+}
+
+// Düzenleme, o an ekranda görünen sıradan başlar
+function dnDuzenle(){
+  DN_TASLAK = dnSiraliListe(vt()).map(function(d){ return d.id; });
+  document.getElementById('dn-sirala').value = 'ozel';
+  document.getElementById('dn-ara').value = '';
+  dnCiz();
+}
+
+// id'yi hedefin bulunduğu yere taşır
+function dnTasi(id, hedefId){
+  if (!DN_TASLAK || id === hedefId) return;
+  var i = DN_TASLAK.indexOf(id), j = DN_TASLAK.indexOf(hedefId);
+  if (i < 0 || j < 0) return;
+  DN_TASLAK.splice(i, 1);
+  DN_TASLAK.splice(j, 0, id);
+  dnCiz();
+}
+
+function dnSiraKaydet(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var okulId = AKTIF_OKUL_ID, ids = DN_TASLAK.slice();
+  vt().denemeler.forEach(function(d){ d.sira = ids.indexOf(d.id) + 1; });
+  sbSirala(function(){ return rpc('deneme_sirala', { p_token: _token, p_okul_id: okulId, p_ids: ids }); });
+  denemeleriYukle();
 }
 
 function sonuclariGor(dId,adi){
@@ -5666,7 +5830,7 @@ function denemeSil(id,adi){
 function yukleSecYukle(){
   const db=vt();
   const sec=document.getElementById('yukle-sec');
-  sec.innerHTML='<option value="">-- Deneme Seçin --</option>'+db.denemeler.map(d=>`<option value="${d.id}">${d.deneme_adi} (${fTarih(d.tarih)})</option>`).join('');
+  sec.innerHTML='<option value="">-- Deneme Seçin --</option>'+db.denemeler.slice().sort(dnOzelSira).map(d=>`<option value="${d.id}">${d.deneme_adi} (${fTarih(d.tarih)})</option>`).join('');
 }
 
 // ============================================================
