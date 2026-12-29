@@ -6178,6 +6178,7 @@ function pdfSayfaTuru(p){
   if (/NET LİSTESİ/.test(t)) return 'listeB';
   if (/ÖĞRENCİ LİSTESİ/.test(t)) return 'listeA';
   if (/KURUM KARNESİ/.test(t)) return 'atla';
+  if (/ŞUBE ORTALAMALARI LİSTESİ/.test(t)) return 'atla';   // şube ortalamaları: öğrenci sonucu yok
   if (/DERSLERE GÖRE ANALİZ/.test(t)) return 'karneB';
   if (/SONUÇ BELGESİ/.test(t) && /KAZANIMLAR/.test(t)) return 'karneA2';
   if (/SONUÇ BELGESİ/.test(t) && /Doğ\. Cevaplar/.test(t)) return 'karneA1';
