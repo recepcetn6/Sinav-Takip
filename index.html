@@ -780,6 +780,18 @@ input[type="file"]:hover{border-color:var(--accent);}
 .dn-tut{color:var(--text-muted);cursor:grab}
 .dn-sat[draggable="true"]{cursor:grab}
 .dn-bos{text-align:center;color:var(--text-muted);padding:30px}
+.kz-etiket{font-size:12px;color:var(--text-muted);margin:12px 0 6px;font-weight:600}
+.kz-ders{border:1px solid var(--card-border);border-radius:8px;margin-bottom:8px;background:var(--input-bg)}
+.kz-ders>summary{display:flex;justify-content:space-between;gap:10px;padding:11px 13px;cursor:pointer;font-weight:700;font-size:13.5px}
+.kz-sat{display:grid;grid-template-columns:1fr 150px 90px 44px;gap:10px;align-items:center;padding:8px 13px;border-top:1px solid var(--card-border);font-size:12.5px;line-height:1.45}
+.kz-kod,.kz-say{color:var(--text-muted);font-size:11px}
+.kz-cubuk{height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.kz-cubuk i{display:block;height:100%}
+.kz-yuzde{font-weight:800;text-align:right}
+.kz-ogr>summary{list-style:none;cursor:pointer}
+.kz-ogr>div{padding:8px 13px;font-size:12px;color:var(--text-muted);line-height:1.7}
+.pdf-sorunlar{margin:8px 0 0 18px;font-size:12px;color:var(--text-muted);line-height:1.7}
+@media(max-width:600px){.kz-sat{grid-template-columns:1fr 44px}.kz-say{grid-column:1/-1;grid-row:2}.kz-cubuk{display:none}}
 </style>
 </head>
 <body>
@@ -994,6 +1006,18 @@ input[type="file"]:hover{border-color:var(--accent);}
       </div>
     </div>
 
+    <div class="sayfa" id="sayfa-kazanim">
+      <div class="kart">
+        <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-bullseye"></i> Kazanım Analizi</div></div>
+        <div class="dn-arac">
+          <select id="kz-deneme" onchange="kazanimCiz()"></select>
+          <select id="kz-sube" onchange="kazanimCiz()"></select>
+          <select id="kz-ogr" onchange="kazanimCiz()"></select>
+        </div>
+        <div id="kz-icerik"></div>
+      </div>
+    </div>
+
     <div class="sayfa" id="sayfa-denemeler">
       <div class="kart">
         <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-clipboard-list"></i> Tüm Denemeler</div></div>
@@ -1061,6 +1085,13 @@ input[type="file"]:hover{border-color:var(--accent);}
     </div>
 
     <div class="sayfa" id="sayfa-yukle">
+      <div class="kart">
+        <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-pdf"></i> PDF'ten Sonuç Yükle (8. sınıf)</div></div>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin-bottom:12px">Yayınevinin net listesi ve karne PDF'lerini birlikte seçin. Liste ile karne karşılaştırılır; tutmayan bir sayı varsa yükleme yapılmaz.</p>
+        <div class="fg"><label>PDF dosyaları (liste + karne)</label><input type="file" id="pdf-dosya" accept=".pdf" multiple></div>
+        <button class="btn btn-p" onclick="pdfIncele()" style="margin-top:8px"><i class="fas fa-search"></i> PDF'i İncele</button>
+        <div id="pdf-onizleme" style="margin-top:12px"></div>
+      </div>
       <div class="kart">
         <div class="k-baslik">
           <div class="k-baslik-sol"><i class="fas fa-upload"></i> Excel'den Sonuç Yükle</div>
@@ -4050,7 +4081,8 @@ function detayHTML(s,d,ogrenci=true,ortalar=null){
       <div class="stat-kart"><div class="stat-ikon si-mavi"><i class="fas fa-school"></i></div><div><div class="s-label">Sınıf Sıralaması</div><div class="s-deger">#${s.sinif_siralama||0}</div></div></div>
     </div>
   </div>
-  ${ortKartHTML}`;
+  ${ortKartHTML}
+  ${kzOgrenciKarti(s)}`;
 }
 
 // ---- KARŞILAŞTIRMA (öğrenci) ----
@@ -5595,6 +5627,7 @@ function ogretmenBastir(){
           '<button class="nav-btn" data-s="ogr-karsilastir" onclick="sayfaGoster(\'ogr-karsilastir\');ogrKarsilastirInit()"><i class="fas fa-balance-scale"></i> Öğrenci Karşılaştır</button>' +
           '<button class="nav-btn" data-s="ortalamalar" onclick="sayfaGoster(\'ortalamalar\');ortalamalarInit()"><i class="fas fa-calculator"></i> Ortalamalar</button>' +
           '<button class="nav-btn" data-s="ders-rapor" onclick="sayfaGoster(\'ders-rapor\');dersRaporInit()"><i class="fas fa-book-reader"></i> Ders Raporları</button>' +
+          '<button class="nav-btn" data-s="kazanim" onclick="sayfaGoster(\'kazanim\');kazanimInit()"><i class="fas fa-bullseye"></i> Kazanım Analizi</button>' +
           '<button class="nav-btn" data-s="tum-sonuclar" onclick="sayfaGoster(\'tum-sonuclar\');tumSonuclariInit()"><i class="fas fa-database"></i> Tüm Sonuçlar</button>';
   if (yetkili){
     menu += '<button class="nav-btn" data-s="ayarlar" onclick="sayfaGoster(\'ayarlar\');ayarlarYukle()"><i class="fas fa-cog"></i> Ayarlar</button>';
@@ -5825,6 +5858,753 @@ function denemeSil(id,adi){
   db.denemeler=db.denemeler.filter(d=>d.id!==id);
   db.sonuclar=db.sonuclar.filter(s=>s.deneme_id!==id);
   vtKaydet(db);denemeleriYukle();panelYukle();
+}
+
+// MEB 8. sınıf kazanımları (2018-2019 öğretim programları, mufredat.meb.gov.tr)
+const MEB_KAZANIM = {
+"M.8.1.1.1.": "Verilen pozitif tam sayıların pozitif tam sayı çarpanlarını bulur, pozitif tam sayıların pozitif tam sayı çarpanlarını üslü ifadelerin çarpımı şeklinde yazar.",
+"M.8.1.1.2.": "İki doğal sayının en büyük ortak bölenini (EBOB) ve en küçük ortak katını (EKOK) hesaplar, ilgili problemleri çözer.",
+"M.8.1.1.3.": "Verilen iki doğal sayının aralarında asal olup olmadığını belirler.",
+"M.8.1.2.1.": "Tam sayıların, tam sayı kuvvetlerini hesaplar.",
+"M.8.1.2.2.": "Üslü ifadelerle ilgili temel kuralları anlar, birbirine denk ifadeler oluşturur.",
+"M.8.1.2.3.": "Sayıların ondalık gösterimlerini 10’un tam sayı kuvvetlerini kullanarak çözümler.",
+"M.8.1.2.4.": "Verilen bir sayıyı 10’un farklı tam sayı kuvvetlerini kullanarak ifade eder.",
+"M.8.1.2.5.": "Çok büyük ve çok küçük sayıları bilimsel gösterimle ifade eder ve karşılaştırır.",
+"M.8.1.3.1.": "Tam kare pozitif tam sayılarla bu sayıların karekökleri arasındaki ilişkiyi belirler.",
+"M.8.1.3.2.": "Tam kare olmayan kareköklü bir sayının hangi iki doğal sayı arasında olduğunu belirler.",
+"M.8.1.3.3.": "Kareköklü bir ifadeyi a√b şeklinde yazar ve a√b şeklindeki ifadede katsayıyı kök içine alır.",
+"M.8.1.3.4.": "Kareköklü ifadelerde çarpma ve bölme işlemlerini yapar.",
+"M.8.1.3.5.": "Kareköklü ifadelerde toplama ve çıkarma işlemlerini yapar.",
+"M.8.1.3.6.": "Kareköklü bir ifade ile çarpıldığında, sonucu bir doğal sayı yapan çarpanlara örnek verir.",
+"M.8.1.3.7.": "Ondalık ifadelerin kareköklerini belirler.",
+"M.8.1.3.8.": "Gerçek sayıları tanır, rasyonel ve irrasyonel sayılarla ilişkilendirir.",
+"M.8.2.1.1.": "Basit cebirsel ifadeleri anlar ve farklı biçimlerde yazar.",
+"M.8.2.1.2.": "Cebirsel ifadelerin çarpımını yapar.",
+"M.8.2.1.3.": "Özdeşlikleri modellerle açıklar.",
+"M.8.2.1.4.": "Cebirsel ifadeleri çarpanlara ayırır.",
+"M.8.2.2.1.": "Birinci dereceden bir bilinmeyenli denklemleri çözer.",
+"M.8.2.2.2.": "Koordinat sistemini özellikleriyle tanır ve sıralı ikilileri gösterir.",
+"M.8.2.2.3.": "Aralarında doğrusal ilişki bulunan iki değişkenden birinin diğerine bağlı olarak nasıl değiştiğini tablo ve denklem ile ifade eder.",
+"M.8.2.2.4.": "Doğrusal denklemlerin grafiğini çizer.",
+"M.8.2.2.5.": "Doğrusal ilişki içeren gerçek hayat durumlarına ait denklem, tablo ve grafiği oluşturur ve yorumlar.",
+"M.8.2.2.6.": "Doğrunun eğimini modellerle açıklar, doğrusal denklemleri ve grafiklerini eğimle ilişkilendirir.",
+"M.8.2.3.1.": "Birinci dereceden bir bilinmeyenli eşitsizlik içeren günlük hayat durumlarına uygun matematik cümleleri yazar.",
+"M.8.2.3.2.": "Birinci dereceden bir bilinmeyenli eşitsizlikleri sayı doğrusunda gösterir.",
+"M.8.2.3.3.": "Birinci dereceden bir bilinmeyenli eşitsizlikleri çözer.",
+"M.8.3.1.1.": "Üçgende kenarortay, açıortay ve yüksekliği inşa eder.",
+"M.8.3.1.2.": "Üçgenin iki kenar uzunluğunun toplamı veya farkı ile üçüncü kenarının uzunluğunu ilişkilendirir.",
+"M.8.3.1.3.": "Üçgenin kenar uzunlukları ile bu kenarların karşısındaki açıların ölçülerini ilişkilendirir.",
+"M.8.3.1.4.": "Yeterli sayıda elemanının ölçüleri verilen bir üçgeni çizer.",
+"M.8.3.1.5.": "Pisagor bağıntısını oluşturur, ilgili problemleri çözer.",
+"M.8.3.2.1.": "Nokta, doğru parçası ve diğer şekillerin öteleme sonucundaki görüntülerini çizer.",
+"M.8.3.2.2.": "Nokta, doğru parçası ve diğer şekillerin yansıma sonucu oluşan görüntüsünü oluşturur.",
+"M.8.3.2.3.": "Çokgenlerin öteleme ve yansımalar sonucunda ortaya çıkan görüntüsünü oluşturur.",
+"M.8.3.3.1.": "Eşlik ve benzerliği ilişkilendirir, eş ve benzer şekillerin kenar ve açı ilişkilerini belirler.",
+"M.8.3.3.2.": "Benzer çokgenlerin benzerlik oranını belirler, bir çokgene eş ve benzer çokgenler oluşturur.",
+"M.8.3.4.1.": "Dik prizmaları tanır, temel elemanlarını belirler, inşa eder ve açınımını çizer.",
+"M.8.3.4.2.": "Dik dairesel silindirin temel elemanlarını belirler, inşa eder ve açınımını çizer.",
+"M.8.3.4.3.": "Dik dairesel silindirin yüzey alanı bağıntısını oluşturur, ilgili problemleri çözer.",
+"M.8.3.4.4.": "Dik dairesel silindirin hacim bağıntısını oluşturur; ilgili problemleri çözer.",
+"M.8.3.4.5.": "Dik piramidi tanır, temel elemanlarını belirler, inşa eder ve açınımını çizer.",
+"M.8.3.4.6.": "Dik koniyi tanır, temel elemanlarını belirler, inşa eder ve açınımını çizer.",
+"M.8.4.1.1.": "En fazla üç veri grubuna ait çizgi ve sütun grafiklerini yorumlar.",
+"M.8.4.1.2.": "Verileri sütun, daire veya çizgi grafiği ile gösterir ve bu gösterimler arasında uygun olan dönüşümleri yapar.",
+"M.8.5.1.1.": "Bir olaya ait olası durumları belirler.",
+"M.8.5.1.2.": "“Daha fazla”, “eşit”, “daha az” olasılıklı olayları ayırt eder, örnek verir.",
+"M.8.5.1.3.": "Eşit şansa sahip olan olaylarda her bir çıktının olasılık değerinin eşit olduğunu ve bu değerin 1/n olduğunu açıklar.",
+"M.8.5.1.4.": "Olasılık değerinin 0 ile 1 arasında (0 ve 1 dâhil) olduğunu anlar.",
+"M.8.5.1.5.": "Basit bir olayın olma olasılığını hesaplar.",
+"F.8.1.1.1.": "Mevsimlerin oluşumuna yönelik tahminlerde bulunur.",
+"F.8.1.2.1.": "İklim ve hava olayları arasındaki farkı açıklar.",
+"F.8.1.2.2.": "İklim biliminin (klimatoloji) bir bilim dalı olduğunu ve bu alanda çalışan uzmanlara iklim bilimci (klimatolog) adı verildiğini söyler.",
+"F.8.2.1.1.": "Nükleotid, gen, DNA ve kromozom kavramlarını açıklayarak bu kavramlar arasında ilişki kurar.",
+"F.8.2.1.2.": "DNA’nın yapısını model üzerinde gösterir.",
+"F.8.2.1.3.": "DNA’nın kendini nasıl eşlediğini ifade eder.",
+"F.8.2.2.1.": "Kalıtım ile ilgili kavramları tanımlar.",
+"F.8.2.2.2.": "Tek karakter çaprazlamaları ile ilgili problemler çözerek sonuçlar hakkında yorum yapar.",
+"F.8.2.2.3.": "Akraba evliliklerinin genetik sonuçlarını tartışır.",
+"F.8.2.3.1.": "Örneklerden yola çıkarak mutasyonu açıklar.",
+"F.8.2.3.2.": "Örneklerden yola çıkarak modifikasyonu açıklar.",
+"F.8.2.3.3.": "Mutasyonla modifikasyon arasındaki farklar ile ilgili çıkarımda bulunur.",
+"F.8.2.4.1.": "Canlıların yaşadıkları çevreye uyumlarını gözlem yaparak açıklar.",
+"F.8.2.5.1.": "Genetik mühendisliğini ve biyoteknolojiyi ilişkilendirir.",
+"F.8.2.5.2.": "Biyoteknolojik uygulamalar kapsamında oluşturulan ikilemlerle bu uygulamaların insanlık için yararlı ve zararlı yönlerini tartışır.",
+"F.8.2.5.3.": "Gelecekteki genetik mühendisliği ve biyoteknoloji uygulamalarının neler olabileceği hakkında tahminde bulunur.",
+"F.8.3.1.1.": "Katı basıncını etkileyen değişkenleri deneyerek keşfeder.",
+"F.8.3.1.2.": "Sıvı basıncını etkileyen değişkenleri tahmin eder ve tahminlerini test eder.",
+"F.8.3.1.3.": "Katı, sıvı ve gazların basınç özelliklerinin günlük yaşam ve teknolojideki uygulamalarına örnekler verir.",
+"F.8.4.1.1.": "Periyodik sistemde, grup ve periyotların nasıl oluşturulduğunu açıklar.",
+"F.8.4.1.2.": "Elementleri periyodik tablo üzerinde metal, yarımetal ve ametal olarak sınıflandırır.",
+"F.8.4.2.1.": "Fiziksel ve kimyasal değişim arasındaki farkları, çeşitli olayları gözlemleyerek açıklar.",
+"F.8.4.3.1.": "Bileşiklerin kimyasal tepkime sonucunda oluştuğunu bilir.",
+"F.8.4.4.1.": "Asit ve bazların genel özelliklerini ifade eder.",
+"F.8.4.4.2.": "Asit ve bazlara günlük yaşamdan örnekler verir.",
+"F.8.4.4.3.": "Günlük hayatta ulaşılabilecek malzemeleri asit-baz ayracı olarak kullanır.",
+"F.8.4.4.4.": "Maddelerin asitlik ve bazlık durumlarına ilişkin pH değerlerini kullanarak çıkarımda bulunur.",
+"F.8.4.4.5.": "Asit ve bazların çeşitli maddeler üzerindeki etkilerini gözlemler.",
+"F.8.4.4.6.": "Asit ve bazların temizlik malzemesi olarak kullanılması esnasında oluşabilecek tehlikelerle ilgili gerekli tedbirleri alır.",
+"F.8.4.4.7.": "Asit yağmurlarının önlenmesine yönelik çözüm önerileri sunar.",
+"F.8.4.5.1.": "Isınmanın maddenin cinsine, kütlesine ve/veya sıcaklık değişimine bağlı olduğunu deney yaparak keşfeder.",
+"F.8.4.5.2.": "Hâl değiştirmek için gerekli ısının maddenin cinsi ve kütlesiyle ilişkili olduğunu deney yaparak keşfeder.",
+"F.8.4.5.3.": "Maddelerin hâl değişimi ve ısınma grafiğini çizerek yorumlar.",
+"F.8.4.5.4.": "Günlük yaşamda meydana gelen hâl değişimleri ile ısı alışverişini ilişkilendirir.",
+"F.8.4.6.1.": "Geçmişten günümüze Türkiye’deki kimya endüstrisinin gelişimini araştırır.",
+"F.8.4.6.2.": "Kimya endüstrisinde meslek dallarını araştırır ve gelecekteki yeni meslek alanları hakkında öneriler sunar.",
+"F.8.5.1.1.": "Basit makinelerin sağladığı avantajları örnekler üzerinden açıklar.",
+"F.8.5.1.2.": "Basit makinelerden yararlanarak günlük yaşamda iş kolaylığı sağlayacak bir düzenek tasarlar.",
+"F.8.6.1.1.": "Besin zincirindeki üretici, tüketici, ayrıştırıcılara örnekler verir.",
+"F.8.6.2.1.": "Bitkilerde besin üretiminde fotosentezin önemini fark eder.",
+"F.8.6.2.2.": "Fotosentez hızını etkileyen faktörler ile ilgili çıkarımlarda bulunur.",
+"F.8.6.2.3.": "Canlılarda solunumun önemini belirtir.",
+"F.8.6.3.1.": "Madde döngülerini şema üzerinde göstererek açıklar.",
+"F.8.6.3.2.": "Madde döngülerinin yaşam açısından önemini sorgular.",
+"F.8.6.3.3.": "Küresel iklim değişikliklerinin nedenlerini ve olası sonuçlarını tartışır.",
+"F.8.6.4.1.": "Kaynakların kullanımında tasarruflu davranmaya özen gösterir.",
+"F.8.6.4.2.": "Kaynakların tasarruflu kullanımına yönelik proje tasarlar.",
+"F.8.6.4.3.": "Geri dönüşüm için katı atıkların ayrıştırılmasının önemini açıklar.",
+"F.8.6.4.4.": "Geri dönüşümün ülke ekonomisine katkısına ilişkin araştırma verilerini kullanarak çözüm önerileri sunar.",
+"F.8.6.4.5.": "Kaynakların tasarruflu kullanılmaması durumunda gelecekte karşılaşılabilecek problemleri belirterek çözüm önerileri sunar.",
+"F.8.7.1.1.": "Elektriklenmeyi, bazı doğa olayları ve teknolojideki uygulama örnekleri ile açıklar.",
+"F.8.7.1.2.": "Elektrik yüklerini sınıflandırarak aynı ve farklı cins elektrik yüklerinin birbirlerine etkisini açıklar.",
+"F.8.7.1.3.": "Deneyler yaparak elektriklenme çeşitlerini fark eder.",
+"F.8.7.2.1.": "Cisimleri, sahip oldukları elektrik yükleri bakımından sınıflandırır.",
+"F.8.7.2.2.": "Topraklamayı açıklar.",
+"F.8.7.3.1.": "Elektrik enerjisinin ısı, ışık ve hareket enerjisine dönüştüğü uygulamalara örnekler verir.",
+"F.8.7.3.2.": "Elektirik enerjisinin ısı, ışık veya hareket enerjisine dönüşümü temel alan bir model tasarlar.",
+"F.8.7.3.3.": "Güç santrallerinde elektrik enerjisinin nasıl üretildiğini açıklar.",
+"F.8.7.3.4.": "Güç santrallerinin avantaj ve dezavantajları konusunda fikirler üretir.",
+"F.8.7.3.5.": "Elektrik enerjisinin bilinçli ve tasarruflu kullanılmasının aile ve ülke ekonomisi bakımından önemini tartışır.",
+"F.8.7.3.6.": "Evlerde elektriği tasarruflu kullanmaya özen gösterir.",
+"T.8.1.1.": "Dinlediklerinde/izlediklerinde geçen olayların gelişimi ve sonucu hakkında tahminde bulunur.",
+"T.8.1.2.": "Dinlediklerinde/izlediklerinde geçen bilmediği kelimelerin anlamını tahmin eder.",
+"T.8.1.3.": "Dinlediklerini/izlediklerini özetler.",
+"T.8.1.4.": "Dinledikleri/izlediklerine yönelik sorulara cevap verir.",
+"T.8.1.5.": "Dinlediklerinin/izlediklerinin konusunu tespit eder.",
+"T.8.1.6.": "Dinlediklerinin/izlediklerinin ana fikrini/ana duygusunu tespit eder.",
+"T.8.1.7.": "Dinlediklerine/izlediklerine yönelik farklı başlıklar önerir.",
+"T.8.1.8.": "Dinlediği/izlediği hikâye edici metinleri canlandırır.",
+"T.8.1.9.": "Dinlediklerinde/izlediklerinde tutarlılığı sorgular.",
+"T.8.1.10.": "Dinledikleriyle/izledikleriyle ilgili görüşlerini bildirir.",
+"T.8.1.11.": "Dinledikleri/izledikleri medya metinlerini değerlendirir.",
+"T.8.1.12.": "Dinlediklerinde/izlediklerinde başvurulan düşünceyi geliştirme yollarını tespit eder.",
+"T.8.1.13.": "Konuşmacının sözlü olmayan mesajlarını kavrar.",
+"T.8.1.14.": "Dinleme stratejilerini uygular.",
+"T.8.2.1.": "Hazırlıklı konuşma yapar.",
+"T.8.2.2.": "Hazırlıksız konuşma yapar.",
+"T.8.2.3.": "Konuşma stratejilerini uygular.",
+"T.8.2.4.": "Konuşmalarında beden dilini etkili bir şekilde kullanır.",
+"T.8.2.5.": "Kelimeleri anlamlarına uygun kullanır.",
+"T.8.2.6.": "Konuşmalarında yabancı dillerden alınmış, dilimize henüz yerleşmemiş kelimelerin Türkçelerini kullanır.",
+"T.8.2.7.": "Konuşmalarında uygun geçiş ve bağlantı ifadelerini kullanır.",
+"T.8.3.1.": "Noktalama işaretlerine dikkat ederek sesli ve sessiz okur.",
+"T.8.3.2.": "Metni türün özelliklerine uygun biçimde okur.",
+"T.8.3.3.": "Farklı yazı karakterleri ile yazılmış yazıları okur.",
+"T.8.3.4.": "Okuma stratejilerini kullanır.",
+"T.8.3.5.": "Bağlamdan yararlanarak bilmediği kelime ve kelime gruplarının anlamını tahmin eder.",
+"T.8.3.6.": "Deyim, atasözü ve özdeyişlerin metne katkısını belirler.",
+"T.8.3.7.": "Metindeki söz sanatlarını tespit eder.",
+"T.8.3.8.": "Metindeki anlatım bozukluklarını belirler.",
+"T.8.3.9.": "Fiilimsilerin cümledeki işlevlerini kavrar.",
+"T.8.3.10.": "Geçiş ve bağlantı ifadelerinin metnin anlamına olan katkısını değerlendirir.",
+"T.8.3.11.": "Metindeki anlatım biçimlerini belirler.",
+"T.8.3.12.": "Görsel ve başlıktan hareketle okuyacağı metnin konusunu tahmin eder.",
+"T.8.3.13.": "Okuduklarını özetler.",
+"T.8.3.14.": "Metinle ilgili soruları cevaplar.",
+"T.8.3.15.": "Metinle ilgili sorular sorar.",
+"T.8.3.16.": "Metnin konusunu belirler.",
+"T.8.3.17.": "Metnin ana fikrini/ana duygusunu belirler.",
+"T.8.3.18.": "Metindeki yardımcı fikirleri belirler.",
+"T.8.3.19.": "Metnin içeriğine uygun başlık/başlıklar belirler.",
+"T.8.3.20.": "Okuduğu metinlerdeki hikâye unsurlarını belirler.",
+"T.8.3.21.": "Metnin içeriğini yorumlar.",
+"T.8.3.22.": "Metinde ele alınan sorunlara farklı çözümler üretir.",
+"T.8.3.23.": "Metinler arasında karşılaştırma yapar.",
+"T.8.3.24.": "Metindeki gerçek ve kurgusal unsurları ayırt eder.",
+"T.8.3.25.": "Okudukları ile ilgili çıkarımlarda bulunur.",
+"T.8.3.26.": "Metin türlerini ayırt eder.",
+"T.8.3.27.": "Görsellerle ilgili soruları cevaplar.",
+"T.8.3.28.": "Metinde önemli noktaların vurgulanış biçimlerini kavrar.",
+"T.8.3.29.": "Medya metinlerini analiz eder.",
+"T.8.3.30.": "Bilgi kaynaklarını etkili bir şekilde kullanır.",
+"T.8.3.31.": "Bilgi kaynaklarının güvenilirliğini sorgular.",
+"T.8.3.32.": "Grafik, tablo ve çizelgeyle sunulan bilgileri yorumlar.",
+"T.8.3.33.": "Edebî eserin yazılı metni ile medya sunumunu karşılaştırır.",
+"T.8.3.34.": "Okuduklarında kullanılan düşünceyi geliştirme yollarını belirler.",
+"T.8.3.35.": "Metindeki iş ve işlem basamaklarını kavrar.",
+"T.8.4.2.": "Bilgilendirici metin yazar.",
+"T.8.4.3.": "Hikâye edici metin yazar.",
+"T.8.4.4.": "Yazma stratejilerini uygular.",
+"T.8.4.5.": "Anlatımı desteklemek için grafik ve tablo kullanır.",
+"T.8.4.6.": "Bir işi işlem basamaklarına göre yazar.",
+"T.8.4.7.": "Yazılarını zenginleştirmek için atasözleri, deyimler ve özdeyişler kullanır.",
+"T.8.4.8.": "Yazılarında mizahi ögeler kullanır.",
+"T.8.4.9.": "Yazılarında anlatım biçimlerini kullanır.",
+"T.8.4.10.": "Yazdıklarında yabancı dillerden alınmış, dilimize henüz yerleşmemiş kelimelerin Türkçelerini kullanır.",
+"T.8.4.11.": "Formları yönergelerine uygun doldurur.",
+"T.8.4.12.": "Kısa metinler yazar.",
+"T.8.4.13.": "Yazdıklarının içeriğine uygun başlık belirler.",
+"T.8.4.14.": "Araştırmalarının sonuçlarını yazılı olarak sunar.",
+"T.8.4.15.": "Yazılarında uygun geçiş ve bağlantı ifadelerini kullanır.",
+"T.8.4.16.": "Yazdıklarını düzenler.",
+"T.8.4.17.": "Yazdıklarını paylaşır.",
+"T.8.4.18.": "Cümlenin ögelerini ayırt eder.",
+"T.8.4.19.": "Cümle türlerini tanır.",
+"T.8.4.20.": "Fiillerin çatı özelliklerinin anlama olan katkısını kavrar.",
+"D.8.1.1.": "Kader ve kaza inancını ayet ve hadislerle açıklar.",
+"D.8.1.2.": "İnsanın ilmi, iradesi, sorumluluğu ile kader arasında ilişki kurar.",
+"D.8.1.3.": "Kaza ve kader ile ilgili kavramları analiz eder.",
+"D.8.1.4.": "Toplumda kader ve kaza ile ilgili yaygın olan yanlış anlayışları sorgular.",
+"D.8.1.5.": "Hz. Musa’nın (a.s.) hayatını ana hatlarıyla tanır.",
+"D.8.1.6.": "Ayet el-Kürsi'yi okur, anlamını söyler.",
+"D.8.2.1.": "İslam’ın paylaşma ve yardımlaşmaya verdiği önemi ayet ve hadisler ışığında yorumlar.",
+"D.8.2.2.": "Zekât ve sadaka ibadetini ayet ve hadislerle açıklar.",
+"D.8.2.3.": "Zekât, infak ve sadakanın bireysel ve toplumsal önemini fark eder.",
+"D.8.2.4.": "Hz. Şuayb’in (a.s.) hayatını ana hatlarıyla tanır.",
+"D.8.2.5.": "Maûn suresini okur, anlamını söyler.",
+"D.8.3.1.": "Din, birey ve toplum arasındaki ilişkiyi yorumlar.",
+"D.8.3.2.": "İslam dininin can, nesil, akıl, mal ve din emniyetiyle ilgili ortaya koyduğu ilke ve hedefleri analiz eder.",
+"D.8.3.3.": "Hz. Yusuf’un (a.s.) örnek hayatından ilkeler çıkarır.",
+"D.8.3.4.": "Asr suresini okur, anlamını söyler.",
+"D.8.4.1.": "Hz. Muhammed’in (s.a.v.) doğruluğu ve güvenilir kişiliği ile peygamberlerin özellikleri arasında ilişki kurar.",
+"D.8.4.2.": "Hz. Muhammed’in (s.a.v.) merhametli ve affedici oluşunu davranışlarında yansıtmaya özen gösterir.",
+"D.8.4.3.": "Hz. Muhammed’in (s.a.v.) istişareye verdiği önemi ortaya koyan örnek olaylardan hareketle gündelik hayatla ilgili çıkarımlarda bulunur.",
+"D.8.4.4.": "Hz. Muhammed’in (s.a.v.) cesaret ve kararlılığını örnek olaylarla açıklar.",
+"D.8.4.5.": "Hz. Muhammed’in (s.a.v.) hakkı gözetmedeki hassasiyetine örnekler verir.",
+"D.8.4.6.": "Hz. Muhammed’in (s.a.v.) insanlara verdiği değeri örneklerle açıklar.",
+"D.8.4.7.": "Hz. Muhammed’in (s.a.v.) örnek davranışlarının toplumsal hayattaki önemini değerlendirir.",
+"D.8.4.8.": "Hz. Muhammed’in (s.a.v.) hikmetli söz ve davranışlarıyla insanları iyiye ve güzele yönlendirdiğini fark eder.",
+"D.8.4.9.": "Kureyş suresini okur, anlamını söyler.",
+"D.8.5.1.": "İslam dininin temel kaynaklarını tanır.",
+"D.8.5.2.": "Ayetlerden hareketle Kur’an’ın ana konularını sınıflandırır.",
+"D.8.5.3.": "Kur’an-ı Kerim’in temel özelliklerini değerlendirir.",
+"D.8.5.4.": "Hz. Nuh’un (a.s.) tevhide davetini özetler.",
+"İTA.8.1.1.": "Avrupa’daki gelişmelerin yansımaları bağlamında Osmanlı Devleti’nin yirminci yüzyılın başlarındaki siyasi ve sosyal durumunu kavrar.",
+"İTA.8.1.2.": "Mustafa Kemal’in çocukluk ve öğrenim hayatından hareketle onun kişilik özelliklerinin oluşumu hakkında çıkarımlarda bulunur.",
+"İTA.8.1.3.": "Gençlik döneminde Mustafa Kemal’in fikir hayatını etkileyen önemli kişileri ve olayları kavrar.",
+"İTA.8.1.4.": "Mustafa Kemal’in askerlik hayatı ile ilgili olayları ve olguları onun kişilik özellikleri ile ilişkilendirir.",
+"İTA.8.2.1.": "Birinci Dünya Savaşı’nın sebeplerini ve savaşın başlamasına yol açan gelişmeleri kavrar.",
+"İTA.8.2.2.": "Birinci Dünya Savaşı’nda Osmanlı Devleti’nin durumu hakkında çıkarımlarda bulunur.",
+"İTA.8.2.3.": "Mondros Ateşkes Antlaşması’nın imzalanması ve uygulanması karşısında Osmanlı yönetiminin, Mustafa Kemal’in ve halkın tutumunu analiz eder.",
+"İTA.8.2.4.": "Kuvâ-yı Millîye’nin oluşum sürecini ve sonrasında meydana gelen gelişmeleri kavrar.",
+"İTA.8.2.5.": "Millî Mücadele’nin hazırlık döneminde Mustafa Kemal’in yaptığı çalışmaları analiz eder.",
+"İTA.8.2.6.": "Misakımilli’nin kabulünü ve Büyük Millet Meclisinin açılışını vatanın bütünlüğü esası ile “ulusal egemenlik” ve “tam bağımsızlık” ilkeleri ile ilişkilendirir.",
+"İTA.8.2.7.": "Büyük Millet Meclisine karşı ayaklanmalar ile ayaklanmaların bastırılması için alınan tedbirleri analiz eder.",
+"İTA.8.2.8.": "Mustafa Kemal’in ve Türk milletinin Sevr Antlaşması’na karşı tepkilerini değerlendirir.",
+"İTA.8.3.1.": "Millî Mücadele Dönemi’nde Doğu Cephesi ve Güney Cephesi’nde meydana gelen gelişmeleri kavrar.",
+"İTA.8.3.2.": "Millî Mücadele Dönemi’nde Batı Cephesi’nde meydana gelen gelişmeleri kavrar.",
+"İTA.8.3.3.": "Millî Mücadele’nin zor bir döneminde Maarif Kongresi yapan Atatürk’ün, millî ve çağdaş eğitime verdiği önemi kavrar.",
+"İTA.8.3.4.": "Türk milletinin millî birlik, beraberlik ve dayanışmasının bir örneği olarak Tekalif-i Millîye Emirleri doğrultusunda yapılan uygulamaları analiz eder.",
+"İTA.8.3.5.": "Sakarya Meydan Savaşı’nın kazanılmasında ve Büyük Taarruz’un başarılı olmasında Mustafa Kemal’in rolüne ilişkin çıkarımlarda bulunur.",
+"İTA.8.3.6.": "Lozan Antlaşması’nın sağladığı kazanımları analiz eder.",
+"İTA.8.3.7.": "Millî Mücadele Dönemi’nin siyasi, sosyal ve kültürel olaylarının sanat ve edebiyat ürünlerine yansımalarına kanıtlar gösterir.",
+"İTA.8.4.1.": "Çağdaşlaşan Türkiye’nin temeli olan Atatürk ilkelerini açıklar.",
+"İTA.8.4.2.": "Siyasi alanda meydana gelen gelişmeleri kavrar.",
+"İTA.8.4.3.": "Hukuk alanında meydana gelen gelişmelerin toplumsal hayata yansımalarını kavrar.",
+"İTA.8.4.4.": "Eğitim ve kültür alanında yapılan inkılapları ve gelişmeleri kavrar.",
+"İTA.8.4.5.": "Toplumsal alanda yapılan inkılapları ve meydana gelen gelişmeleri kavrar.",
+"İTA.8.4.6.": "Ekonomi alanında meydana gelen gelişmeleri kavrar.",
+"İTA.8.4.7.": "Atatürk Dönemi’nde sağlık alanında yapılan çalışmaları devletin temel görevleri ile ilişkilendirir.",
+"İTA.8.4.8.": "Cumhuriyet’in sağladığı kazanımları ve Atatürk’ün Türk milleti için gösterdiği hedefleri analiz eder.",
+"İTA.8.4.9.": "Atatürk ilke ve inkılaplarını oluşturan temel esasları kavrar.",
+"İTA.8.5.1.": "Atatürk Dönemi’ndeki demokratikleşme yolunda atılan adımları açıklar.",
+"İTA.8.5.2.": "Mustafa Kemal’e suikast girişimini analiz eder.",
+"İTA.8.5.3.": "Cumhuriyetin ilk yıllarında Türkiye Cumhuriyetine yönelik tehditleri analiz eder.",
+"İTA.8.6.1.": "Atatürk Dönemi Türk dış politikasının temel ilkelerini ve amaçlarını açıklar.",
+"İTA.8.6.2.": "Atatürk Dönemi Türk dış politikasında yaşanan gelişmeleri analiz eder.",
+"İTA.8.6.3.": "Atatürk’ün Hatay’ı ülkemize katmak konusunda yaptıklarına ve bu uğurda gösterdiği özveriye kanıtlar gösterir.",
+"İTA.8.7.1.": "Atatürk’ün ölümüne ilişkin yansıma ve değerlendirmelerden hareketle onun fikir ve eserlerinin evrensel değerine ilişkin çıkarımlarda bulunur.",
+"İTA.8.7.2.": "Atatürk’ün Türk Milleti’ne bıraktığı eserlerinden örnekler verir.",
+"İTA.8.7.3.": "Atatürk’ün İkinci Dünya Savaşı öncesi tespitleri ve girişimleri Türkiye’nin savaşta izlediği denge siyaseti ile ilişkilendirilir.",
+"İTA.8.7.4.": "İkinci Dünya Savaşı’ndaki gelişmelerin ve bu savaşın sonuçlarının Türkiye’ye etkilerini analiz eder.",
+"İTA.8.7.5.": "Türkiye’de çok partili siyasi hayata geçişi hızlandıran gelişmeleri, demokrasinin gerekleri açısından analiz eder."
+};
+
+// ============================================================
+// PDF'TEN SONUÇ YÜKLEME
+// İki yayınevi düzeni tanınır. Tanınmayan sayfa ya da tutmayan tek bir sayı
+// varsa yükleme yapılmaz. Okuma tarayıcıda olur, dosya bir yere gönderilmez.
+// ============================================================
+var PDF_DERS = ['turkce','sosyal','din','ingilizce','matematik','fen'];
+var PDF_DERS_AD = ['Türkçe','İnkılap Tarihi','Din Kültürü','İngilizce','Matematik','Fen'];
+var PDF_SORU = [20,10,10,10,20,20];   // 8. sınıf (LGS) soru sayıları
+var PDF_SONUC = null;
+
+function pdfSade(x){ return String(x||'').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g,''); }
+function pdfSayi(t){ return /^-?\d+([.,]\d+)?$/.test(t) ? parseFloat(t.replace(',','.')) : NaN; }
+
+// Sayfadaki yazıları konumlarıyla verir
+async function pdfSayfalari(dosya){
+  var lib = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+  var doc = await lib.getDocument({ data: new Uint8Array(await dosya.arrayBuffer()) }).promise;
+  var sayfalar = [];
+  for (var n = 1; n <= doc.numPages; n++){
+    var icerik = await (await doc.getPage(n)).getTextContent();
+    sayfalar.push({
+      ad: dosya.name, no: n,
+      it: icerik.items.filter(function(i){ return i.str.trim(); }).map(function(i){
+        return { s: i.str.trim().normalize('NFC'), x: i.transform[4], y: i.transform[5], w: i.width };
+      })
+    });
+  }
+  return sayfalar;
+}
+
+// Yan yana yapışık yazıları ("10,00 20") kelimelere ayırır, her birinin orta noktasını bulur
+function pdfKelimeler(items){
+  var out = [];
+  items.forEach(function(i){
+    var re = /\S+/g, m;
+    while ((m = re.exec(i.s))){
+      out.push({ s: m[0], cx: i.x + i.w * (m.index + m[0].length / 2) / i.s.length, x: i.x + i.w * m.index / i.s.length, y: i.y });
+    }
+  });
+  return out;
+}
+
+function pdfSayfaTuru(p){
+  var t = p.it.map(function(i){ return i.s; }).join('\n');
+  if (/NET LİSTESİ/.test(t)) return 'listeB';
+  if (/ÖĞRENCİ LİSTESİ/.test(t)) return 'listeA';
+  if (/KURUM KARNESİ/.test(t)) return 'atla';
+  if (/DERSLERE GÖRE ANALİZ/.test(t)) return 'karneB';
+  if (/SONUÇ BELGESİ/.test(t) && /KAZANIMLAR/.test(t)) return 'karneA2';
+  if (/SONUÇ BELGESİ/.test(t) && /Doğ\. Cevaplar/.test(t)) return 'karneA1';
+  return null;
+}
+
+function pdfSinavAdi(p){
+  var a = p.it.find(function(i){ return /^\d\s?\.\s?SINIF\s.{3,}/.test(i.s) && !/NET LİSTESİ|SINIF\s\S?\s?SINIFI/.test(i.s); });
+  return a ? a.s : '';
+}
+
+// Net listesi sayfası: her öğrenci satırı, sütun başlıklarının konumuna göre okunur
+function pdfListeOku(p, tur, hata){
+  var w = pdfKelimeler(p.it);
+  var bas = null;
+  w.filter(function(k){ return k.s === 'D'; }).some(function(k){
+    var satir = w.filter(function(o){ return Math.abs(o.y - k.y) < 2 && /^[DYN]$/.test(o.s); }).sort(function(a,b){ return a.cx - b.cx; });
+    if (satir.length === 21 && satir.map(function(o){ return o.s; }).join('') === 'DYN'.repeat(7)){ bas = satir; return true; }
+    return false;
+  });
+  var puanBas = w.find(function(k){ return /^Puanı?$/.test(k.s); });
+  var basliklar = w.map(function(k){ return k.s; }).join(' ');
+  if (!bas || !puanBas || !/Türkçe|TÜRKÇE/.test(basliklar)){ hata.push(p.ad + ' s.' + p.no + ': liste sütunları tanınamadı'); return []; }
+
+  var satirlar = [];
+  p.it.forEach(function(i){
+    var no, ad, sira, y = i.y;
+    if (tur === 'listeA'){
+      var m = i.s.match(/^(?:(\d+)\s+)?(\d+) - (.+)$/);   // sıra no bazen ada yapışık gelir
+      if (!m || i.x > 60) return;
+      no = m[2]; ad = m[3];
+      var s = p.it.find(function(o){ return o.x < 25 && Math.abs(o.y - y) < 3 && /^\d+$/.test(o.s); });
+      sira = m[1] ? +m[1] : s ? +s.s : 0;
+    } else {
+      if (!(i.x < 36 && /^\d+$/.test(i.s))) return;
+      var n = p.it.find(function(o){ return o.x >= 37 && o.x < 58 && Math.abs(o.y - y) < 3 && /^\d+$/.test(o.s); });
+      if (!n || y > bas[0].y) return;
+      sira = +i.s; no = n.s;
+      ad = p.it.filter(function(o){ return o.x >= 58 && o.x < 140 && Math.abs(o.y - y) < 3; }).sort(function(a,b){ return a.x - b.x; })
+            .map(function(o){ return o.s; }).join(' ');
+    }
+    var satirK = w.filter(function(k){ return Math.abs(k.y - y) < 3; });
+    var sinifYazi = satirK.map(function(k){ return k.s; }).join(' ').match(/(?<!\d)(\d)(?:\s?\/\s?|-)([A-ZÇĞİÖŞÜ]{1,2})(?=\s|$)/);
+    ad = ad.replace(/\s*\d\s?-\s?[A-ZÇĞİÖŞÜ]{1,2}$/, '').trim();
+
+    var deger = bas.map(function(h){
+      var en = null;
+      satirK.forEach(function(k){
+        if (isNaN(pdfSayi(k.s))) return;
+        var u = Math.abs(k.cx - h.cx);
+        if (u < 8 && (!en || u < en.u)) en = { u: u, v: pdfSayi(k.s) };
+      });
+      return en ? en.v : null;
+    });
+    var puanMerkez = puanBas.cx, puan = null;
+    satirK.forEach(function(k){
+      if (Math.abs(k.cx - puanMerkez) < 16 && pdfSayi(k.s) > 90) puan = pdfSayi(k.s);
+    });
+    var o = { no: no, ad: ad, sinif: sinifYazi ? sinifYazi[1] : '', sube: sinifYazi ? sinifYazi[2] : '',
+              d: [], y: [], n: [], puan: puan, sira: sira, snf: 0, kurum: sira, genel: 0 };
+    for (var j = 0; j < 7; j++){
+      o.d.push(deger[j*3] || 0); o.y.push(deger[j*3+1] || 0); o.n.push(deger[j*3+2] || 0);
+    }
+    if (tur === 'listeB'){
+      var der = function(x0, x1){ var k = satirK.find(function(k){ return k.x >= x0 && k.x < x1 && /^\d+$/.test(k.s); }); return k ? +k.s : 0; };
+      o.snf = der(485, 499); o.kurum = der(499, 515);
+      var g = p.it.find(function(a){ return a.x >= 548 && a.y < y - 8 && a.y > y - 19 && /^\d+$/.test(a.s); });
+      o.genel = g ? +g.s : 0;
+    }
+    satirlar.push(o);
+  });
+  return satirlar;
+}
+
+// Liste satırı kendi içinde tutarlı mı?
+function pdfSatirKontrol(o){
+  var sorun = [];
+  for (var j = 0; j < 6; j++){
+    if (o.d[j] + o.y[j] > PDF_SORU[j]) sorun.push(PDF_DERS_AD[j] + ' soru sayısını aşıyor');
+    if (Math.abs(o.n[j] - (o.d[j] - o.y[j] / 3)) > 0.02) sorun.push(PDF_DERS_AD[j] + ' neti tutmuyor');
+  }
+  var t = function(a){ return a.slice(0,6).reduce(function(x,y){ return x + y; }, 0); };
+  if (t(o.d) !== o.d[6] || t(o.y) !== o.y[6] || Math.abs(t(o.n) - o.n[6]) > 0.05) sorun.push('toplam tutmuyor');
+  if (!(o.puan > 90 && o.puan <= 500.01)) sorun.push('puan okunamadı');
+  if (!o.sinif || !o.ad) sorun.push('ad ya da sınıf okunamadı');
+  return sorun;
+}
+
+function pdfBosKarne(){ return { no: '', ad: '', kaz: [] }; }
+
+// 1. yayınevi: karnenin ikinci sayfasında her sorunun kazanımı ve +/- işareti
+function pdfKarneA2(p, karne, hata){
+  var dersler = ['TÜRKÇE','İNKILAP','DİN','İNGİLİZCE','MATEMATİK','FEN'];
+  var devam = null;
+  [[20,205],[206,390],[391,580]].forEach(function(b){
+    var col = p.it.filter(function(i){ return i.x >= b[0] && i.x < b[1]; });
+    var bas = col.map(function(i){
+      return { y: i.y, k: dersler.findIndex(function(d){ return i.s.indexOf(d) === 0 && /\([A-D]\)$/.test(i.s); }) };
+    }).filter(function(o){ return o.k >= 0; }).sort(function(a,c){ return a.y - c.y; });
+    col.forEach(function(c){
+      var m = c.s.match(/^(İTA|T|M|F|D|E)\.8(\.\d+)+\./);
+      if (!m) return;
+      var ust = bas.find(function(o){ return o.y > c.y; });
+      var k = ust ? ust.k : devam;
+      if (k === null){ hata.push(p.ad + ' s.' + p.no + ': kazanımın dersi bulunamadı'); return; }
+      var im = col.find(function(i){ return Math.abs(i.y - c.y) < 4 && (i.s === '+' || i.s === '-') && i.x > c.x + 100; });
+      var ad = c.s.slice(m[0].length).trim().replace(/\s*[ABCD]$/, '');
+      karne.kaz.push({ k: k, kod: m[0], ad: ad, s: 1, d: im && im.s === '+' ? 1 : 0, y: im && im.s === '-' ? 1 : 0 });
+    });
+    if (bas.length) devam = bas[0].k;
+  });
+}
+
+// 2. yayınevi: kazanım başına soru / doğru / yanlış (kod yok)
+function pdfKarneB(p, karne, hata){
+  var basAd = ['Türkçe','Tarih','Din K.ve A.B.','İngilizce','Matematik','Fen'];
+  var no = p.it.find(function(i){ return i.x > 195 && i.x < 240 && /^\d+$/.test(i.s); });
+  if (!no){ hata.push(p.ad + ' s.' + p.no + ': öğrenci numarası okunamadı'); return; }
+  karne.no = no.s;
+  karne.ad = p.it.filter(function(i){ return i.x < 190 && Math.abs(i.y - no.y) < 4; }).map(function(i){ return i.s; }).join(' ');
+  var k = -1;
+  p.it.filter(function(i){ return i.x > 300 && i.x < 316; }).sort(function(a,b){ return b.y - a.y; }).forEach(function(t){
+    var j = basAd.indexOf(t.s);
+    if (j >= 0){ k = j; return; }
+    if (k < 0) return;
+    var v = pdfKelimeler(p.it.filter(function(i){ return Math.abs(i.y - t.y) < 1.5 && i.x > 530; }))
+              .sort(function(a,b){ return a.cx - b.cx; }).map(function(o){ return +o.s; });
+    if (v.length < 3) return;
+    karne.kaz.push({ k: k, kod: '', ad: t.s, s: v[0], d: v[1], y: v[2] });
+  });
+}
+
+// Kazanımı MEB listesine bağlar; bulunamazsa yayınevinin yazdığı ad kalır
+var PDF_MEB_AD = null;
+function pdfKazanimEsle(k){
+  var onek = ['T.','İTA.','D.',null,'M.','F.'][k.k];
+  var kod = k.kod;
+  if (kod && !MEB_KAZANIM[kod] && kod.indexOf('T.') === 0){
+    var ust = kod.replace(/\d+\.$/, '');
+    if (MEB_KAZANIM[ust]) kod = ust;
+  }
+  if (!kod && onek){
+    if (!PDF_MEB_AD){
+      PDF_MEB_AD = {};
+      Object.keys(MEB_KAZANIM).forEach(function(c){ PDF_MEB_AD[c.split('.')[0] + '.|' + pdfSade(MEB_KAZANIM[c])] = c; });
+    }
+    var aranan = onek + '|' + pdfSade(k.ad);
+    kod = PDF_MEB_AD[aranan] || '';
+    if (!kod && aranan.length > 45){   // uzun adlar PDF'te sonu kesik olabiliyor
+      var es = Object.keys(PDF_MEB_AD).filter(function(a){ return a.indexOf(aranan) === 0; });
+      if (es.length === 1) kod = PDF_MEB_AD[es[0]];
+    }
+  }
+  var resmi = onek && MEB_KAZANIM[kod];   // İngilizce'de yayınevleri kendi numarasını kullanıyor
+  return { d: PDF_DERS[k.k], k: resmi ? kod : null, a: resmi ? MEB_KAZANIM[kod] : k.ad };
+}
+
+// Dosyaların tamamını okur: { ogrenciler, kazanimlar, hata, uyari, sinavAdi }
+async function pdfCozumle(dosyalar){
+  var sayfalar = [];
+  for (var i = 0; i < dosyalar.length; i++) sayfalar = sayfalar.concat(await pdfSayfalari(dosyalar[i]));
+
+  var hata = [], uyari = [], ogrenciler = [], karneler = [], adlar = {}, acikKarne = null;
+  sayfalar.forEach(function(p){
+    var tur = pdfSayfaTuru(p);
+    if (!tur){ hata.push(p.ad + ' s.' + p.no + ': sayfa düzeni tanınmadı'); return; }
+    if (tur === 'atla') return;
+    var sinav = pdfSinavAdi(p);
+    if (sinav) adlar[pdfSade(sinav)] = sinav;
+    if (tur === 'listeA' || tur === 'listeB'){
+      pdfListeOku(p, tur, hata).forEach(function(o){
+        // Okul listesi ile sınıf listeleri aynı öğrenciyi tekrarlar; sayılar aynı olmalı
+        var es = ogrenciler.find(function(a){ return a.no === o.no && pdfSade(a.ad) === pdfSade(o.ad); });
+        if (!es){ ogrenciler.push(o); return; }
+        if (es.d.join() !== o.d.join() || es.y.join() !== o.y.join() || es.puan !== o.puan)
+          hata.push(o.no + ' ' + o.ad + ': listelerde farklı sonuç yazıyor');
+        if (!es.snf && o.snf) es.snf = o.snf;
+      });
+    } else if (tur === 'karneA1'){
+      var kim = p.it.map(function(x){ return x.s.match(/^\d\/[A-ZÇĞİÖŞÜ]{1,2} - (\d+)$/); }).find(Boolean);
+      if (!kim){ hata.push(p.ad + ' s.' + p.no + ': öğrenci numarası okunamadı'); acikKarne = null; return; }
+      acikKarne = pdfBosKarne(); acikKarne.no = kim[1];
+      karneler.push(acikKarne);
+    } else if (tur === 'karneA2'){
+      if (!acikKarne){ hata.push(p.ad + ' s.' + p.no + ': karnenin ilk sayfası yok'); return; }
+      pdfKarneA2(p, acikKarne, hata);
+      acikKarne = null;
+    } else {
+      var kb = pdfBosKarne();
+      pdfKarneB(p, kb, hata);
+      karneler.push(kb);
+    }
+  });
+
+  if (!ogrenciler.length) hata.push('Öğrenci net listesi bulunamadı. Liste PDF\'ini de seçin.');
+  if (Object.keys(adlar).length > 1) hata.push('Dosyalarda farklı sınav adları var: ' + Object.values(adlar).join(' / '));
+  if (ogrenciler.some(function(o){ return o.sinif && o.sinif !== '8'; })) hata.push('PDF\'ten yükleme şimdilik yalnızca 8. sınıf için hazır.');
+
+  ogrenciler.forEach(function(o){
+    var s = pdfSatirKontrol(o);
+    if (s.length) hata.push(o.no + ' ' + o.ad + ': ' + s.join(', '));
+  });
+  // Liste sıra numaraları eksiksiz mi? (atlanan satır olmasın)
+  var siralar = ogrenciler.map(function(o){ return o.sira; }).sort(function(a,b){ return a - b; });
+  if (siralar.some(function(s, i){ return s !== i + 1; })) hata.push('Listede atlanan ya da iki kez okunan satır var.');
+  // 1. yayınevi sınıf sırasını vermiyor; puana göre hesaplanır
+  ogrenciler.forEach(function(o){
+    if (!o.snf) o.snf = 1 + ogrenciler.filter(function(a){ return a.sinif === o.sinif && a.sube === o.sube && a.puan > o.puan; }).length;
+  });
+
+  // Karneleri liste ile karşılaştır
+  var kazanimlar = [], kazSira = {};
+  karneler.forEach(function(k){
+    var adaylar = ogrenciler.filter(function(o){ return o.no === k.no; });
+    if (adaylar.length > 1) adaylar = adaylar.filter(function(o){ return pdfSade(o.ad) === pdfSade(k.ad); });
+    if (adaylar.length !== 1){ hata.push('Karne ' + k.no + ' ' + k.ad + ': listede tek karşılığı yok'); return; }
+    var o = adaylar[0];
+    if (o.kz){ hata.push(o.no + ' ' + o.ad + ': iki karnesi var'); return; }
+    var s = [0,0,0,0,0,0], d = [0,0,0,0,0,0], y = [0,0,0,0,0,0], kz = {};
+    k.kaz.forEach(function(x){
+      s[x.k] += x.s; d[x.k] += x.d; y[x.k] += x.y;
+      var e = pdfKazanimEsle(x);
+      var anahtar = e.d + '|' + (e.k || pdfSade(e.a));
+      if (!(anahtar in kazSira)){ kazSira[anahtar] = kazanimlar.length; kazanimlar.push(e); }
+      var t = kz[kazSira[anahtar]] || (kz[kazSira[anahtar]] = [kazSira[anahtar], 0, 0, 0]);
+      t[1] += x.s; t[2] += x.d; t[3] += x.y;
+    });
+    for (var j = 0; j < 6; j++){
+      if (s[j] !== PDF_SORU[j] || d[j] !== o.d[j] || y[j] !== o.y[j]){
+        hata.push(o.no + ' ' + o.ad + ': ' + PDF_DERS_AD[j] + ' karnede ' + d[j] + 'D ' + y[j] + 'Y (' + s[j] + ' soru), listede ' + o.d[j] + 'D ' + o.y[j] + 'Y');
+      }
+    }
+    o.kz = Object.values(kz);
+  });
+  if (!karneler.length && ogrenciler.length) uyari.push('Karne sayfası yok: netler yüklenir, kazanım analizi olmaz.');
+  else {
+    var karnesiz = ogrenciler.filter(function(o){ return !o.kz; });
+    if (karnesiz.length) uyari.push(karnesiz.length + ' öğrencinin karnesi yok: ' + karnesiz.slice(0,5).map(function(o){ return o.no + ' ' + o.ad; }).join(', '));
+  }
+  return { ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari,
+           sinavAdi: Object.values(adlar)[0] || '' };
+}
+
+async function pdfIncele(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var kap = document.getElementById('pdf-onizleme');
+  var dosyalar = Array.from(document.getElementById('pdf-dosya').files);
+  PDF_SONUC = null;
+  if (!dosyalar.length){ kap.innerHTML = '<div class="alert a-k">Lütfen PDF dosyası seçin!</div>'; return; }
+  kap.innerHTML = '<div class="alert a-m"><i class="fas fa-spinner fa-spin"></i> PDF okunuyor, kontrol ediliyor...</div>';
+  var r;
+  try { r = await pdfCozumle(dosyalar); }
+  catch(e){ console.error(e); kap.innerHTML = '<div class="alert a-k">PDF okunamadı: ' + htmlKacis(e.message) + '</div>'; return; }
+
+  if (r.hata.length){
+    kap.innerHTML = '<div class="alert a-k"><i class="fas fa-ban"></i> <strong>Yükleme yapılmadı.</strong> ' + r.hata.length + ' sorun bulundu:</div>' +
+      '<ul class="pdf-sorunlar">' + r.hata.slice(0,15).map(function(h){ return '<li>' + htmlKacis(h) + '</li>'; }).join('') + '</ul>';
+    return;
+  }
+  PDF_SONUC = r;
+  var db = vt();
+  var ayni = db.denemeler.find(function(d){ return pdfSade(d.deneme_adi) === pdfSade(r.sinavAdi); });
+  var secenek = '<option value="">-- Nereye yüklensin? --</option><option value="yeni">➕ Yeni deneme oluştur</option>' +
+    db.denemeler.slice().sort(dnOzelSira).map(function(d){
+      var say = db.sonuclar.filter(function(s){ return s.deneme_id === d.id; }).length;
+      return '<option value="' + d.id + '"' + (ayni && ayni.id === d.id ? ' selected' : '') + '>' + htmlKacis(d.deneme_adi) + ' (' + fTarih(d.tarih) + (say ? ', ' + say + ' sonuç var' : '') + ')</option>';
+    }).join('');
+  var subeler = {};
+  r.ogrenciler.forEach(function(o){ var a = o.sinif + '/' + o.sube; subeler[a] = (subeler[a] || 0) + 1; });
+
+  kap.innerHTML =
+    '<div class="alert a-y"><i class="fas fa-check-circle"></i> Kontroller tamam: <strong>' + r.ogrenciler.length + '</strong> öğrenci, <strong>' + r.karneSayisi + '</strong> karne, <strong>' + r.kazanimlar.length + '</strong> kazanım.</div>' +
+    r.uyari.map(function(u){ return '<div class="alert a-m"><i class="fas fa-exclamation-triangle"></i> ' + htmlKacis(u) + '</div>'; }).join('') +
+    '<p style="font-size:13px;line-height:1.8">PDF\'teki sınav adı: <strong>' + htmlKacis(r.sinavAdi || '—') + '</strong><br>' +
+    'Şubeler: ' + Object.keys(subeler).sort().map(function(a){ return a + ' (' + subeler[a] + ')'; }).join(', ') + '<br>' +
+    'İlk öğrenci: ' + htmlKacis(r.ogrenciler[0].no + ' ' + r.ogrenciler[0].ad) + ' — ' + r.ogrenciler[0].n[6].toFixed(2) + ' net, ' + r.ogrenciler[0].puan.toFixed(2) + ' puan</p>' +
+    '<div class="fg"><label>Deneme</label><select id="pdf-hedef" onchange="pdfHedefSecildi()">' + secenek + '</select></div>' +
+    '<div id="pdf-yeni" style="display:none;margin-top:8px" class="grid-2"><div class="fg" style="margin:0"><label>Deneme adı</label><input type="text" id="pdf-yeni-ad" value="' + htmlKacis(r.sinavAdi) + '"></div>' +
+    '<div class="fg" style="margin:0"><label>Sınav tarihi</label><input type="date" id="pdf-yeni-tarih"></div></div>' +
+    '<button class="btn btn-p" style="margin-top:12px" onclick="pdfOnayla()"><i class="fas fa-cloud-upload-alt"></i> Onayla ve Yükle</button>';
+}
+
+function pdfHedefSecildi(){
+  document.getElementById('pdf-yeni').style.display = document.getElementById('pdf-hedef').value === 'yeni' ? '' : 'none';
+}
+
+// Okunan veriyi Excel yüklemesiyle aynı akışa verir (tanınmayan numara penceresi dahil)
+function pdfOnayla(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var r = PDF_SONUC;
+  if (!r) return;
+  var db = vt();
+  if (db.salt_okunur){ alert('Geçmiş yıla sonuç yüklenemez. Üstten güncel yılı seçin.'); return; }
+  var hedef = document.getElementById('pdf-hedef').value, dId;
+  if (!hedef){ alert('Lütfen denemeyi seçin.'); return; }
+  if (hedef === 'yeni'){
+    var ad = document.getElementById('pdf-yeni-ad').value.trim(), tarih = document.getElementById('pdf-yeni-tarih').value;
+    if (!ad || !tarih){ alert('Deneme adı ve tarihini girin.'); return; }
+    db._did = (db._did || 0) + 1;
+    dId = db._did;
+    db.denemeler.push({ id: dId, deneme_adi: ad, tarih: tarih, siniflar: [8] });
+  } else {
+    dId = +hedef;
+    var eski = db.sonuclar.filter(function(s){ return s.deneme_id === dId; }).length;
+    if (eski && !confirm('Bu denemede ' + eski + ' sonuç var. Hepsi silinip PDF\'teki ' + r.ogrenciler.length + ' sonuç yazılacak. Devam edilsin mi?')) return;
+  }
+
+  var rows = [[]], kz = {};
+  r.ogrenciler.forEach(function(o, i){
+    var satir = [o.no, o.ad, o.sinif, o.sube];
+    for (var j = 0; j < 7; j++) satir.push(o.d[j], o.y[j], o.n[j]);
+    satir.push(o.puan, o.snf, o.kurum, o.genel);
+    rows.push(satir);
+    if (o.kz) kz[i + 2] = o.kz;   // satır numarası yuklemeUygula ile aynı
+  });
+  var noGruplari = {};
+  r.ogrenciler.forEach(function(o, i){
+    (noGruplari[o.no] = noGruplari[o.no] || []).push({ satir: i + 2, excelAdi: o.ad, excelSinif: o.sinif, excelSube: o.sube, r: rows[i + 1] });
+  });
+  var kayitli = {};
+  db.kullanicilar.forEach(function(u){ if (u.rol === 'ogrenci' && u.ogrenci_no) kayitli[u.ogrenci_no] = true; });
+
+  BEKLEYEN_YUKLEME = {
+    dId: dId, rows: rows, noGruplari: noGruplari, kararlar: {}, kz: kz, kazanimlar: r.kazanimlar, alertId: 'pdf-onizleme',
+    cakismalar: Object.keys(noGruplari).filter(function(no){ return noGruplari[no].length > 1; }),
+    kayitsizlar: Object.keys(noGruplari).filter(function(no){ return noGruplari[no].length === 1 && !kayitli[no]; })
+  };
+  PDF_SONUC = null;
+  document.getElementById('pdf-dosya').value = '';
+  if (BEKLEYEN_YUKLEME.cakismalar.length || BEKLEYEN_YUKLEME.kayitsizlar.length){
+    document.getElementById('pdf-onizleme').innerHTML = '<div class="alert a-m"><i class="fas fa-exclamation-triangle"></i> Bazı numaralar için karar gerekiyor. Açılan pencereden seçin.</div>';
+    cakismaModalAc();
+  } else yuklemeUygula();
+}
+
+// ============================================================
+// KAZANIM ANALİZİ
+// ============================================================
+// Verilen sonuçların kazanım toplamları: anahtar -> { d(ders), k(kod), a(ad), s, dg, yn }
+function kzTopla(sonuclar, db){
+  var denemeler = {};
+  db.denemeler.forEach(function(d){ denemeler[d.id] = d.kazanimlar || []; });
+  var t = {};
+  sonuclar.forEach(function(s){
+    var liste = denemeler[s.deneme_id];
+    if (!s.kz || !liste) return;
+    s.kz.forEach(function(x){
+      var e = liste[x[0]];
+      if (!e) return;
+      var anahtar = e.d + '|' + (e.k || pdfSade(e.a));
+      var o = t[anahtar] || (t[anahtar] = { anahtar: anahtar, d: e.d, k: e.k, a: e.a, s: 0, dg: 0, yn: 0, ogr: {} });
+      o.s += x[1]; o.dg += x[2]; o.yn += x[3];
+      var q = o.ogr[s.ogrenci_no] || (o.ogr[s.ogrenci_no] = { ad: s.ogrenci_adi, sinif: s.sinif, sube: s.sube, s: 0, dg: 0 });
+      q.s += x[1]; q.dg += x[2];
+    });
+  });
+  return Object.values(t);
+}
+
+function kzOran(o){ return o.s ? Math.round(o.dg * 100 / o.s) : 0; }
+function kzRenk(y){ return y < 40 ? '#e85d4a' : y < 70 ? '#e8a838' : '#27c08a'; }
+// En zayıf önce; aynı başarıda çok soru çıkan önce
+function kzZayifSirala(a,b){ return kzOran(a) - kzOran(b) || b.s - a.s; }
+
+function kzSatirHTML(o, ek){
+  var y = kzOran(o), bos = o.s - o.dg - o.yn;
+  return '<div class="kz-sat"><div class="kz-ad">' + htmlKacis(o.a) + (o.k ? ' <span class="kz-kod">' + o.k + '</span>' : '') + (ek || '') + '</div>' +
+    '<div class="kz-say">' + o.s + ' soru · ' + o.dg + ' D · ' + o.yn + ' Y' + (bos ? ' · ' + bos + ' boş' : '') + '</div>' +
+    '<div class="kz-cubuk"><i style="width:' + y + '%;background:' + kzRenk(y) + '"></i></div>' +
+    '<div class="kz-yuzde" style="color:' + kzRenk(y) + '">%' + y + '</div></div>';
+}
+
+// Ders ders açılır liste
+function kzDersHTML(liste, satir){
+  return DERSLER.map(function(dr){
+    var l = liste.filter(function(o){ return o.d === dr.k; }).sort(kzZayifSirala);
+    if (!l.length) return '';
+    var top = l.reduce(function(a,o){ return { s: a.s + o.s, dg: a.dg + o.dg }; }, { s: 0, dg: 0 });
+    return '<details class="kz-ders"><summary><span style="color:' + dr.r + '">' + dr.emoji + ' ' + dr.a + '</span><span>' + l.length + ' kazanım · %' + kzOran(top) + '</span></summary>' +
+      l.map(satir || function(o){ return kzSatirHTML(o); }).join('') + '</details>';
+  }).join('');
+}
+
+// Öğrencinin deneme ayrıntısındaki kart
+function kzOgrenciKarti(s){
+  var liste = kzTopla([s], vt());
+  if (!liste.length) return '';
+  var zayif = liste.filter(function(o){ return o.dg < o.s; }).sort(kzZayifSirala).slice(0,5);
+  return '<div class="kart" style="margin-top:16px"><div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-bullseye"></i> Kazanım Analizi</div></div>' +
+    (zayif.length ? '<div class="kz-etiket">Önce bunlara çalış</div>' + zayif.map(function(o){ return kzSatirHTML(o); }).join('') : '') +
+    '<div class="kz-etiket">Tüm kazanımlar</div>' + kzDersHTML(liste) + '</div>';
+}
+
+// Basılı karne: tek sayfaya sığsın diye en zayıf 3 kazanım
+function kzKarneHTML(s){
+  var zayif = kzTopla([s], vt()).filter(function(o){ return o.dg < o.s; }).sort(kzZayifSirala).slice(0,3);
+  if (!zayif.length) return '';
+  return '<div style="margin:6px 0;padding:6px 9px;border:1px solid #e2e8f0;border-radius:6px;font-size:8.5px;line-height:1.5;color:#1e293b"><strong>Önce çalışılacak kazanımlar</strong>' +
+    zayif.map(function(o){
+      var ders = DERSLER.find(function(d){ return d.k === o.d; });
+      return '<div>• <strong>' + ders.a + ':</strong> ' + htmlKacis(o.a) + ' (' + o.s + ' soruda ' + o.dg + ' doğru)</div>';
+    }).join('') + '</div>';
+}
+
+function kazanimInit(){
+  var db = vt();
+  var denemeli = db.denemeler.filter(function(d){ return d.kazanimlar && d.kazanimlar.length; }).sort(dnOzelSira);
+  var sinifli = db.sonuclar.filter(function(s){ return s.kz; });
+  var secenek = function(id, ilk, degerler){
+    var el = document.getElementById(id), eski = el.value;
+    el.innerHTML = '<option value="">' + ilk + '</option>' + degerler.map(function(v){ return '<option value="' + htmlKacis(v[0]) + '">' + htmlKacis(v[1]) + '</option>'; }).join('');
+    if (degerler.some(function(v){ return String(v[0]) === eski; })) el.value = eski;
+  };
+  secenek('kz-deneme', 'Tüm denemeler', denemeli.map(function(d){ return [d.id, d.deneme_adi]; }));
+  secenek('kz-sube', 'Tüm şubeler', Array.from(new Set(sinifli.map(function(s){ return s.sinif + '/' + s.sube; }))).sort().map(function(v){ return [v, v]; }));
+  secenek('kz-ogr', 'Tüm öğrenciler', Array.from(new Map(sinifli.map(function(s){ return [s.ogrenci_no, s.ogrenci_adi + ' (' + s.sinif + '/' + s.sube + ')']; })))
+    .sort(function(a,b){ return a[1].localeCompare(b[1], 'tr'); }));
+  kazanimCiz();
+}
+
+function kazanimCiz(){
+  var db = vt();
+  var dId = +document.getElementById('kz-deneme').value;
+  var sube = document.getElementById('kz-sube').value;
+  var ogr = document.getElementById('kz-ogr').value;
+  var liste = kzTopla(db.sonuclar.filter(function(s){
+    return (!dId || s.deneme_id === dId) && (!sube || s.sinif + '/' + s.sube === sube) && (!ogr || s.ogrenci_no === ogr);
+  }), db);
+  document.getElementById('kz-icerik').innerHTML = liste.length
+    ? '<p class="kz-etiket">Ders adına tıklayın; en zayıf kazanım en üstte.' + (ogr ? '' : ' Bir kazanıma tıklayınca eksiği olan öğrenciler görünür.') + '</p>' +
+      kzDersHTML(liste, ogr ? null : function(o){
+        var eksik = Object.values(o.ogr).filter(function(q){ return q.dg * 2 < q.s || (q.s === 1 && !q.dg); })
+          .sort(function(a,b){ return a.ad.localeCompare(b.ad, 'tr'); });
+        return '<details class="kz-ogr"><summary>' + kzSatirHTML(o) + '</summary><div>' +
+          (eksik.length ? '<strong>' + eksik.length + ' öğrencide eksik:</strong> ' + eksik.map(function(q){ return htmlKacis(q.ad) + ' (' + q.sinif + '/' + q.sube + ')'; }).join(', ') : 'Belirgin eksiği olan öğrenci yok.') +
+          '</div></details>';
+      })
+    : '<div class="dn-bos">Kazanım verisi yok. Sonuç Yükle ekranından karne PDF\'ini yükleyin.</div>';
 }
 
 function yukleSecYukle(){
@@ -6360,6 +7140,7 @@ function cakismaDurumGuncelle(){
 function cakismaIptal(){
   BEKLEYEN_YUKLEME = null;
   mKapat('modal-cakisma');
+  document.getElementById('pdf-onizleme').innerHTML = '';
   document.getElementById('yukle-alert').innerHTML = '<div class="alert a-k"><i class="fas fa-times-circle"></i> Yükleme iptal edildi.</div>';
 }
 
@@ -6428,9 +7209,12 @@ function yuklemeUygula(){
   (BEKLEYEN_YUKLEME.kayitsizlar || []).forEach(function(no){ kayitsizNoSet[no] = true; });
   var kararlar = BEKLEYEN_YUKLEME.kararlar;
 
-  var alertKap = document.getElementById('yukle-alert');
+  var alertKap = document.getElementById(BEKLEYEN_YUKLEME.alertId || 'yukle-alert');
   var db = vt();
   db.sonuclar = db.sonuclar.filter(function(s){ return s.deneme_id !== dId; });
+  var kzSatirlar = BEKLEYEN_YUKLEME.kz || {};
+  var hedefDeneme = db.denemeler.find(function(d){ return d.id === dId; });
+  if (hedefDeneme) hedefDeneme.kazanimlar = BEKLEYEN_YUKLEME.kazanimlar || null;
 
   var n  = function(v){ return isNaN(parseFloat(v)) ? 0 : parseFloat(v); };
   var ni = function(v){ return isNaN(parseInt(v))   ? 0 : parseInt(v); };
@@ -6553,7 +7337,8 @@ function yuklemeUygula(){
       matematik_dogru:n(r[16]),matematik_yanlis:n(r[17]),matematik_net:n(r[18]),
       fen_dogru:n(r[19]),fen_yanlis:n(r[20]),fen_net:n(r[21]),
       toplam_dogru:n(r[22]),toplam_yanlis:n(r[23]),toplam_net:n(r[24]),
-      puan:n(r[25]),sinif_siralama:ni(r[26]),kurum_siralama:ni(r[27]),genel_siralama:ni(r[28])
+      puan:n(r[25]),sinif_siralama:ni(r[26]),kurum_siralama:ni(r[27]),genel_siralama:ni(r[28]),
+      kz: kzSatirlar[satirKey] || null
     });
     eklenen++;
   }
@@ -9696,6 +10481,7 @@ function karnelerAc(ciftler) {
     });
     html += '</div>';
 
+    html += kzKarneHTML(s);
     html += hDegerlendirme(s);
     html += '</div>'; // karne-sayfa bitişi
   });
