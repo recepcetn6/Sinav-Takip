@@ -1031,6 +1031,7 @@ input[type="file"]:hover{border-color:var(--accent);}
         </div>
         <div class="dn-arac" id="kz-denemeler"></div>
         <div class="dn-arac">
+          <select id="kz-ders" onchange="kazanimCiz()"></select>
           <select id="kz-sube" onchange="kazanimCiz()"></select>
           <select id="kz-ogr" onchange="kazanimCiz()"></select>
           <select id="kz-gorunum" onchange="kazanimCiz()"><option value="kars">Karşılaştırmalı</option><option value="toplu">Toplu (hepsi birlikte)</option></select>
@@ -6781,8 +6782,10 @@ function kzVeri(){
     return s.kz && idler.indexOf(s.deneme_id) >= 0 && (!sube || s.sinif + '/' + s.sube === sube) && (!ogr || s.ogrenci_no === ogr);
   });
   var karsilastir = denemeler.length > 1 && document.getElementById('kz-gorunum').value !== 'toplu';
-  var v = { db: db, denemeler: denemeler, sube: sube, ogr: ogr, karsilastir: karsilastir,
-            toplam: kzTopla(sonuclar, db), satirlar: [], gizlenen: 0 };
+  var ders = document.getElementById('kz-ders').value;
+  var dersSuz = function(o){ return !ders || o.d === ders; };
+  var v = { db: db, denemeler: denemeler, sube: sube, ogr: ogr, ders: ders, karsilastir: karsilastir,
+            toplam: kzTopla(sonuclar, db).filter(dersSuz), satirlar: [], gizlenen: 0 };
   if (!karsilastir) return v;
 
   var tek = denemeler.map(function(d){
@@ -6797,7 +6800,7 @@ function kzVeri(){
     v.satirlar.push({ d: o.d, k: o.k, a: o.a, h: h });
   });
   // Ders özeti: her denemede o dersin bütün kazanım soruları
-  v.ozet = DERSLER.map(function(dr){
+  v.ozet = DERSLER.filter(function(dr){ return !ders || dr.k === ders; }).map(function(dr){
     return { dr: dr, h: tek.map(function(m){
       var l = Object.values(m).filter(function(o){ return o.d === dr.k; });
       return l.length ? l.reduce(function(a,o){ return { s: a.s + o.s, dg: a.dg + o.dg }; }, { s: 0, dg: 0 }) : null;
@@ -6860,6 +6863,9 @@ function kazanimCiz(){
   var sonuclar = db.sonuclar.filter(function(s){ return s.kz && secili.indexOf(s.deneme_id) >= 0; });
   kzSecenek('kz-sube', 'Tüm şubeler', Array.from(new Set(sonuclar.map(function(s){ return s.sinif + '/' + s.sube; }))).sort().map(function(x){ return [x, x]; }));
   var sube = document.getElementById('kz-sube').value;
+  kzSecenek('kz-ders', 'Tüm dersler', DERSLER.filter(function(dr){
+      return db.denemeler.some(function(d){ return secili.indexOf(d.id) >= 0 && (d.kazanimlar || []).some(function(k){ return k.d === dr.k; }); });
+    }).map(function(dr){ return [dr.k, dr.a]; }));
   kzSecenek('kz-ogr', sube ? sube + ' şubesinin tamamı' : 'Tüm öğrenciler',
     Array.from(new Map(sonuclar.filter(function(s){ return !sube || s.sinif + '/' + s.sube === sube; })
       .map(function(s){ return [s.ogrenci_no, s.ogrenci_adi + ' (' + s.sinif + '/' + s.sube + ')']; })))
@@ -6881,6 +6887,7 @@ function kazanimCiz(){
         (eksik.length ? '<strong>' + eksik.length + ' öğrencide eksik:</strong> ' + eksik.map(function(q){ return htmlKacis(q.ad) + ' (' + q.sinif + '/' + q.sube + ')'; }).join(', ') : 'Belirgin eksiği olan öğrenci yok.') +
         '</div></details>';
     });
+  if (v.ders) Array.from(kap.querySelectorAll('.kz-ders')).forEach(function(el){ el.open = true; });
 }
 
 // Ekranda seçili olanı yazdırılabilir / PDF olarak kaydedilebilir rapor yapar
@@ -6889,6 +6896,8 @@ function kazanimYazdir(){
   if (!v.toplam.length){ alert('Raporlanacak kazanım verisi yok.'); return; }
   var kimin = v.ogr ? document.getElementById('kz-ogr').selectedOptions[0].textContent : v.sube ? v.sube + ' şubesi' : 'Tüm öğrenciler';
   var kurum = (v.db.ayarlar && v.db.ayarlar.kurum_adi) || '';
+  var dersAdi = v.ders ? dersBilgi(v.ders).a : '';
+  if (dersAdi) kimin += ' · ' + dersAdi;
   var html = '<style>.kz-tablo{font-size:9.5px;overflow:visible;table-layout:auto}.kz-tablo td,.kz-tablo th{padding:5px 8px}.kz-tablo tr{page-break-inside:avoid}' +
     '.kz-tablo .kz-h{text-align:center;white-space:nowrap}.kz-tablo small{display:block;color:#64748b}.kz-kod,.kz-yok{color:#94a3b8}.kz-etiket{font-size:10px;color:#475569;line-height:1.6;margin:6px 0}</style>' +
     hUst('Kazanım Analizi', htmlKacis([kurum, kimin, v.denemeler.length + ' deneme'].filter(Boolean).join(' · ')));
