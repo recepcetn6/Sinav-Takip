@@ -1087,8 +1087,8 @@ input[type="file"]:hover{border-color:var(--accent);}
     <div class="sayfa" id="sayfa-yukle">
       <div class="kart">
         <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-pdf"></i> PDF'ten Sonuç Yükle (8. sınıf)</div></div>
-        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin-bottom:12px">Yayınevinin net listesi ve karne PDF'lerini birlikte seçin. Liste ile karne karşılaştırılır; tutmayan bir sayı varsa yükleme yapılmaz.</p>
-        <div class="fg"><label>PDF dosyaları (liste + karne)</label><input type="file" id="pdf-dosya" accept=".pdf" multiple></div>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin-bottom:12px">Yayınevinin net listesini, karne PDF'ini ya da ikisini birlikte seçin. İkisi birlikte seçilirse karşılaştırılır; tutmayan bir sayı varsa yükleme yapılmaz. Kazanım analizi için karne gerekir.</p>
+        <div class="fg"><label>PDF dosyaları (liste ve/veya karne)</label><input type="file" id="pdf-dosya" accept=".pdf" multiple></div>
         <button class="btn btn-p" onclick="pdfIncele()" style="margin-top:8px"><i class="fas fa-search"></i> PDF'i İncele</button>
         <div id="pdf-onizleme" style="margin-top:12px"></div>
       </div>
@@ -6246,7 +6246,7 @@ function pdfListeOku(p, tur, hata){
     if (tur === 'listeB' && dereceli){
       var der = function(x0, x1){ var k = satirK.find(function(k){ return k.x >= x0 && k.x < x1 && /^\d+$/.test(k.s); }); return k ? +k.s : 0; };
       o.snf = der(485, 499); o.kurum = der(499, 515);
-      var g = p.it.find(function(a){ return a.x >= 548 && a.y < y - 8 && a.y > y - 19 && /^\d+$/.test(a.s); });
+      var g = p.it.find(function(a){ return a.x >= 548 && a.y > y + 1 && a.y < y + 9 && /^\d+$/.test(a.s); });
       o.genel = g ? +g.s : 0;
     }
     satirlar.push(o);
@@ -6269,6 +6269,94 @@ function pdfSatirKontrol(o){
 }
 
 function pdfBosKarne(){ return { no: '', ad: '', kaz: [] }; }
+
+// Karnedeki sonuç tablosu (liste PDF'i seçilmediğinde sonuçlar buradan okunur).
+// Okunamayan bir şey varsa null döner.
+function pdfKarneAna(p, tur){
+  var w = pdfKelimeler(p.it);
+  var sayilar = function(y, x0, x1){
+    return w.filter(function(k){ return Math.abs(k.y - y) < 4 && k.cx > x0 && k.cx < x1 && !isNaN(pdfSayi(k.s)); })
+            .sort(function(a,b){ return a.cx - b.cx; });
+  };
+  var o = { no: '', ad: '', sinif: '', sube: '', d: [], y: [], n: [], puan: null, puansiz: true, sira: 0, snf: 0, kurum: 0, genel: 0 };
+  var soru = [];
+  if (tur === 'karneA1'){
+    var kim = p.it.find(function(i){ return /^\d\/[A-ZÇĞİÖŞÜ]{1,2} - \d+$/.test(i.s); });
+    if (!kim) return null;
+    var m = kim.s.match(/^(\d)\/(\S+) - (\d+)$/);
+    o.sinif = m[1]; o.sube = m[2]; o.no = m[3];
+    o.ad = p.it.filter(function(i){ return Math.abs(i.x - kim.x) < 3 && i.y > kim.y + 5 && i.y < kim.y + 18; }).map(function(i){ return i.s; }).join(' ');
+    var adlar = ['TÜRKÇE','İNKILAP TARİHİ','DİN KÜLTÜRÜ','İNGİLİZCE','MATEMATİK','FEN BİLİMLERİ'];
+    for (var j = 0; j < 6; j++){
+      var bas = p.it.find(function(i){ return i.s === adlar[j] && i.y > 150; });
+      if (!bas) return null;
+      var sol = bas.x < 300, x0 = sol ? 30 : 305, x1 = sol ? 300 : 580;
+      var et = p.it.filter(function(i){ return i.s === 'Soru Sayısı' && i.x >= x0 && i.x < x1 && i.y > bas.y; })
+                   .sort(function(a,b){ return a.y - b.y; })[0];
+      var v = et ? sayilar(et.y - 14, x0, x1) : [];
+      if (v.length !== 5) return null;
+      soru.push(pdfSayi(v[0].s)); o.d.push(pdfSayi(v[1].s)); o.y.push(pdfSayi(v[2].s)); o.n.push(pdfSayi(v[4].s));
+      if (pdfSayi(v[1].s) + pdfSayi(v[2].s) + pdfSayi(v[3].s) !== pdfSayi(v[0].s)) return null;
+    }
+    var toplam = w.find(function(k){ return k.s === '90' && k.y > 640 && k.y < 670; });
+    var t = toplam ? sayilar(toplam.y, 0, 340) : [];
+    if (t.length !== 3) return null;
+    o.d.push(pdfSayi(t[1].s)); o.y.push(pdfSayi(t[2].s));
+    o.n.push(Math.round(o.n.reduce(function(a,b){ return a + b; }, 0) * 100) / 100);
+    var pe = p.it.find(function(i){ return i.s === 'PUAN'; });
+    if (pe){
+      var pv = p.it.find(function(i){ return Math.abs(i.y - pe.y) < 6 && i.x > pe.x && /^\d+([.,]\d+)?$/.test(i.s); });
+      if (!pv) return null;
+      o.puan = pdfSayi(pv.s); o.puansiz = false;
+    }
+    var siralar = w.filter(function(k){ return k.s === 'Sıra:'; }).sort(function(a,b){ return a.x - b.x; });
+    var siraAl = function(i){ if (!siralar[i]) return 0; var v = sayilar(siralar[i].y, siralar[i].cx, siralar[i].cx + 50)[0]; return v ? pdfSayi(v.s) : 0; };
+    o.snf = siraAl(0); o.kurum = siraAl(1);
+  } else {
+    var no = p.it.find(function(i){ return i.x > 195 && i.x < 240 && /^\d+$/.test(i.s); });
+    if (!no) return null;
+    o.no = no.s;
+    o.ad = p.it.filter(function(i){ return i.x < 190 && Math.abs(i.y - no.y) < 4; }).map(function(i){ return i.s; }).join(' ');
+    var sn = w.find(function(k){ return Math.abs(k.y - no.y) < 4 && k.x > 250 && k.x < 300 && /^\d-\S+$/.test(k.s); });
+    if (!sn) return null;
+    o.sinif = sn.s.split('-')[0]; o.sube = sn.s.split('-')[1];
+    var dersler = ['Türkçe','Tarih','Din K.ve A.B.','İngilizce','Matematik','Fen','Toplam:'];
+    var satirlar = [];
+    for (var d = 0; d < 7; d++){
+      var ad = p.it.find(function(i){ return i.x < 80 && i.y > 450 && i.s === dersler[d]; });
+      var r = ad ? sayilar(ad.y, 95, 195) : [];
+      if (ad && r.length !== 4) return null;
+      satirlar.push(ad ? r.map(function(k){ return pdfSayi(k.s); }) : null);
+    }
+    var tp = satirlar[6];
+    if (!tp) return null;
+    // Yayınevi bazı karnelerde bir dersin satırını hiç basmıyor
+    var eksik = [0,1,2,3,4,5].filter(function(j){ return !satirlar[j]; });
+    var toplami = function(i){ return satirlar.slice(0,6).reduce(function(a,r){ return a + (r ? r[i] : 0); }, 0); };
+    var kalanD = tp[1] - toplami(1), kalanY = tp[2] - toplami(2);
+    if (eksik.length > 1 && (kalanD || kalanY)) return null;
+    eksik.forEach(function(j){
+      var dg = eksik.length === 1 ? kalanD : 0, yn = eksik.length === 1 ? kalanY : 0;
+      satirlar[j] = [PDF_SORU[j], dg, yn, Math.round((dg - yn / 3) * 100) / 100];
+    });
+    satirlar.forEach(function(r, j){ if (j < 6) soru.push(r[0]); o.d.push(r[1]); o.y.push(r[2]); o.n.push(r[3]); });
+    var lgs = p.it.find(function(i){ return i.s === 'LGS' && i.x < 60 && i.y > 620; });
+    if (lgs){
+      var puan = sayilar(lgs.y, 55, 122)[0];
+      if (!puan) return null;
+      o.puan = pdfSayi(puan.s); o.puansiz = false;
+      var sira = function(baslik){
+        var h = w.find(function(k){ return k.s === baslik && k.y > lgs.y && k.y < lgs.y + 30 && k.x > 150 && k.x < 295; });
+        if (!h) return 0;
+        var v = sayilar(lgs.y, h.cx - 14, h.cx + 14)[0];
+        return v ? pdfSayi(v.s) : 0;
+      };
+      o.snf = sira('Snf'); o.kurum = sira('Kurum'); o.genel = sira('Genel');
+    }
+  }
+  if (!o.ad || soru.join() !== PDF_SORU.join()) return null;
+  return o;
+}
 
 // 1. yayınevi: karnenin ikinci sayfasında her sorunun kazanımı ve +/- işareti
 function pdfKarneA2(p, karne, hata){
@@ -6342,7 +6430,7 @@ async function pdfCozumle(dosyalar){
   var sayfalar = [];
   for (var i = 0; i < dosyalar.length; i++) sayfalar = sayfalar.concat(await pdfSayfalari(dosyalar[i]));
 
-  var hata = [], uyari = [], ogrenciler = [], karneler = [], adlar = {}, acikKarne = null;
+  var hata = [], uyari = [], ogrenciler = [], karneler = [], adlar = {}, acikKarne = null, listeVar = false;
   sayfalar.forEach(function(p){
     var tur = pdfSayfaTuru(p);
     if (!tur){ hata.push(p.ad + ' s.' + p.no + ': sayfa düzeni tanınmadı'); return; }
@@ -6350,6 +6438,7 @@ async function pdfCozumle(dosyalar){
     var sinav = pdfSinavAdi(p);
     if (sinav) adlar[pdfSade(sinav)] = sinav;
     if (tur === 'listeA' || tur === 'listeB'){
+      listeVar = true;
       pdfListeOku(p, tur, hata).forEach(function(o){
         // Okul listesi ile sınıf listeleri aynı öğrenciyi tekrarlar; sayılar aynı olmalı
         var es = ogrenciler.find(function(a){ return a.no === o.no && pdfSade(a.ad) === pdfSade(o.ad); });
@@ -6362,6 +6451,7 @@ async function pdfCozumle(dosyalar){
       var kim = p.it.map(function(x){ return x.s.match(/^\d\/[A-ZÇĞİÖŞÜ]{1,2} - (\d+)$/); }).find(Boolean);
       if (!kim){ hata.push(p.ad + ' s.' + p.no + ': öğrenci numarası okunamadı'); acikKarne = null; return; }
       acikKarne = pdfBosKarne(); acikKarne.no = kim[1];
+      acikKarne.ana = pdfKarneAna(p, tur); acikKarne.yer = p.ad + ' s.' + p.no;
       karneler.push(acikKarne);
     } else if (tur === 'karneA2'){
       if (!acikKarne){ hata.push(p.ad + ' s.' + p.no + ': karnenin ilk sayfası yok'); return; }
@@ -6370,11 +6460,23 @@ async function pdfCozumle(dosyalar){
     } else {
       var kb = pdfBosKarne();
       pdfKarneB(p, kb, hata);
+      kb.ana = pdfKarneAna(p, tur); kb.yer = p.ad + ' s.' + p.no;
       karneler.push(kb);
     }
   });
 
-  if (!ogrenciler.length) hata.push('Öğrenci net listesi bulunamadı. Liste PDF\'ini de seçin.');
+  // Liste seçilmediyse sonuçlar karnelerden okunur
+  if (!listeVar){
+    karneler.forEach(function(k){
+      if (!k.ana){ hata.push(k.yer + ' (' + k.no + '): karnedeki sonuç tablosu okunamadı'); return; }
+      if (ogrenciler.some(function(a){ return a.no === k.ana.no && pdfSade(a.ad) === pdfSade(k.ana.ad); })){
+        hata.push(k.ana.no + ' ' + k.ana.ad + ': iki karnesi var'); return;
+      }
+      k.ogr = k.ana;
+      ogrenciler.push(k.ana);
+    });
+  }
+  if (!ogrenciler.length) hata.push('Dosyada okunabilen öğrenci sonucu bulunamadı.');
   if (Object.keys(adlar).length > 1) hata.push('Dosyalarda farklı sınav adları var: ' + Object.values(adlar).join(' / '));
   if (ogrenciler.some(function(o){ return o.sinif && o.sinif !== '8'; })) hata.push('PDF\'ten yükleme şimdilik yalnızca 8. sınıf için hazır.');
 
@@ -6384,16 +6486,19 @@ async function pdfCozumle(dosyalar){
   });
   // Liste sıra numaraları eksiksiz mi? (atlanan satır olmasın)
   var siralar = ogrenciler.map(function(o){ return o.sira; }).sort(function(a,b){ return a - b; });
-  if (siralar.some(function(s, i){ return s !== i + 1; })) hata.push('Listede atlanan ya da iki kez okunan satır var.');
+  if (listeVar && siralar.some(function(s, i){ return s !== i + 1; })) hata.push('Listede atlanan ya da iki kez okunan satır var.');
+  if (!listeVar && ogrenciler.length){
+    uyari.push('Liste seçilmedi: sonuçlar ' + ogrenciler.length + ' karneden okundu. Eksik karne varsa fark edilemez; öğrenci sayısını kontrol edin.');
+  }
   // Listede olmayan sınıf / okul sırası puana, puan yoksa toplam nete göre hesaplanır
-  var deger = function(a){ return a.puan || a.n[6]; };
+  var deger = function(a){ return a.puan || (a.d[6] * 3 - a.y[6]); };
   ogrenciler.forEach(function(o){
     if (!o.snf) o.snf = 1 + ogrenciler.filter(function(a){ return a.sinif === o.sinif && a.sube === o.sube && deger(a) > deger(o); }).length;
     if (!o.kurum) o.kurum = 1 + ogrenciler.filter(function(a){ return deger(a) > deger(o); }).length;
   });
   if (ogrenciler.some(function(o){ return o.puansiz; }))
-    uyari.push('Listede LGS puanı yok: puan boş kalacak, sınıf ve okul sırası nete göre hesaplanacak.');
-  else if (ogrenciler.length && !ogrenciler.some(function(o){ return o.genel; }))
+    uyari.push('Dosyada LGS puanı yok: puan boş kalacak, sınıf ve okul sırası nete göre hesaplanacak.');
+  else if (listeVar && ogrenciler.length && !ogrenciler.some(function(o){ return o.genel; }))
     uyari.push('Listede genel sıralama yok; o alan boş kalacak.');
 
   // Karneleri liste ile karşılaştır
@@ -6411,7 +6516,8 @@ async function pdfCozumle(dosyalar){
       PDF_DERS_AD[j] + ' netleri listeden yüklenecek, ' + PDF_DERS_AD[j] + ' kazanım analizi alınmayacak.');
   });
   karneler.forEach(function(k){
-    var adaylar = ogrenciler.filter(function(o){ return o.no === k.no; });
+    var adaylar = listeVar ? ogrenciler.filter(function(o){ return o.no === k.no; }) : (k.ogr ? [k.ogr] : []);
+    if (!listeVar && !k.ogr) return;
     if (adaylar.length > 1) adaylar = adaylar.filter(function(o){ return pdfSade(o.ad) === pdfSade(k.ad); });
     if (adaylar.length !== 1){ hata.push('Karne ' + k.no + ' ' + k.ad + ': listede tek karşılığı yok'); return; }
     var o = adaylar[0];
@@ -6439,6 +6545,7 @@ async function pdfCozumle(dosyalar){
     var karnesiz = ogrenciler.filter(function(o){ return !o.kz; });
     if (karnesiz.length) uyari.push(karnesiz.length + ' öğrencinin karnesi yok: ' + karnesiz.slice(0,5).map(function(o){ return o.no + ' ' + o.ad; }).join(', '));
   }
+  if (!listeVar) ogrenciler.sort(function(a,b){ return (b.puan || b.n[6]) - (a.puan || a.n[6]); });
   return { ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari,
            sinavAdi: Object.values(adlar)[0] || '' };
 }
