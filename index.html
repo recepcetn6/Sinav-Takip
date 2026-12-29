@@ -6379,6 +6379,18 @@ async function pdfCozumle(dosyalar){
 
   // Karneleri liste ile karşılaştır
   var kazanimlar = [], kazSira = {};
+  // Bir derste sınavdakinden fazla soru görünüyorsa yayınevinin kazanım tablosu bozuktur:
+  // o dersin kazanımları kimse için alınmaz (netler listeden gelir)
+  var bozuk = {};
+  karneler.forEach(function(k){
+    var t = [0,0,0,0,0,0];
+    k.kaz.forEach(function(x){ t[x.k] += x.s; });
+    t.forEach(function(v, j){ if (v > PDF_SORU[j]) bozuk[j] = v; });
+  });
+  Object.keys(bozuk).forEach(function(j){
+    uyari.push('Karnede ' + PDF_DERS_AD[j] + ' kazanım tablosu hatalı (' + PDF_SORU[j] + ' soruluk derste ' + bozuk[j] + ' soru görünüyor). ' +
+      PDF_DERS_AD[j] + ' netleri listeden yüklenecek, ' + PDF_DERS_AD[j] + ' kazanım analizi alınmayacak.');
+  });
   karneler.forEach(function(k){
     var adaylar = ogrenciler.filter(function(o){ return o.no === k.no; });
     if (adaylar.length > 1) adaylar = adaylar.filter(function(o){ return pdfSade(o.ad) === pdfSade(k.ad); });
@@ -6387,6 +6399,7 @@ async function pdfCozumle(dosyalar){
     if (o.kz){ hata.push(o.no + ' ' + o.ad + ': iki karnesi var'); return; }
     var s = [0,0,0,0,0,0], d = [0,0,0,0,0,0], y = [0,0,0,0,0,0], kz = {};
     k.kaz.forEach(function(x){
+      if (x.k in bozuk) return;
       s[x.k] += x.s; d[x.k] += x.d; y[x.k] += x.y;
       var e = pdfKazanimEsle(x);
       var anahtar = e.d + '|' + (e.k || pdfSade(e.a));
@@ -6395,6 +6408,7 @@ async function pdfCozumle(dosyalar){
       t[1] += x.s; t[2] += x.d; t[3] += x.y;
     });
     for (var j = 0; j < 6; j++){
+      if (j in bozuk) continue;
       if (s[j] !== PDF_SORU[j] || d[j] !== o.d[j] || y[j] !== o.y[j]){
         hata.push(o.no + ' ' + o.ad + ': ' + PDF_DERS_AD[j] + ' karnede ' + d[j] + 'D ' + y[j] + 'Y (' + s[j] + ' soru), listede ' + o.d[j] + 'D ' + o.y[j] + 'Y');
       }
