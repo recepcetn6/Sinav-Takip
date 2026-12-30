@@ -899,6 +899,7 @@ input[type="file"]:hover{border-color:var(--accent);}
         <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-trophy"></i> Sıralama Değişimi</div></div>
         <div class="grafik-kap"><canvas id="g-siralama"></canvas></div>
       </div>
+      <div id="gel-kazanim"></div>
     </div>
 
     <!-- TAKVİM SAYFASI (her rolde kullanılır) -->
@@ -4546,6 +4547,8 @@ function gelisimYukle(){
   const db=vt();
   const ogrNo=hedefOgrenciNo();
   const tumDenemeler=[...db.denemeler].sort((a,b)=>new Date(a.tarih)-new Date(b.tarih));
+  // Önceki öğrenciden kalmasın diye erken çıkışlardan önce doldurulur
+  document.getElementById('gel-kazanim').innerHTML=kzDurumKarti(ogrNo);
   if(!tumDenemeler.length) return;
   const etiketler=tumDenemeler.map(d=>d.deneme_adi);
 
@@ -6764,6 +6767,52 @@ function kzOgrenciKarti(s){
 }
 
 // Basılı karne: tek sayfaya sığsın diye en zayıf 3 kazanım
+// Öğrencinin kazanım geçmişi: tekrar eden eksikler ve toparlananlar
+function kzDurum(ogrNo){
+  var db = vt();
+  var sonuclar = [], gecmis = {};
+  kzDenemeler(db).forEach(function(d){
+    var s = db.sonuclar.find(function(r){ return r.deneme_id === d.id && r.ogrenci_no === ogrNo && r.kz; });
+    if (!s) return;
+    sonuclar.push(s);
+    kzTopla([s], db).forEach(function(o){ (gecmis[o.anahtar] || (gecmis[o.anahtar] = [])).push(o); });
+  });
+  var tum = kzTopla(sonuclar, db), coklu = sonuclar.length > 1;
+  var toplam = function(l){ return l.reduce(function(a,o){ return { s: a.s + o.s, dg: a.dg + o.dg }; }, { s: 0, dg: 0 }); };
+  tum.forEach(function(o){ o.h = gecmis[o.anahtar]; });
+  // Zayıf: toplamda yarıdan az; birden çok deneme varsa en az ikisinde sorulmuş ve sonuncuda da düzelmemiş olmalı
+  var calis = tum.filter(function(o){
+    var son = o.h[o.h.length - 1];
+    return o.dg * 2 < o.s && (!coklu || (o.h.length > 1 && son.dg * 2 <= son.s));
+  }).sort(kzZayifSirala).slice(0,5);
+  // Toparlanan: önceki denemelerde yarıdan az, son sorulduğunda yarıdan çok
+  var toparladi = tum.filter(function(o){
+    if (o.h.length < 2) return false;
+    var son = o.h[o.h.length - 1], once = toplam(o.h.slice(0, -1));
+    return once.dg * 2 < once.s && son.dg * 2 > son.s;
+  }).sort(function(a,b){ return kzSonOran(b.h[b.h.length - 1]) - kzSonOran(a.h[a.h.length - 1]) || kzUniteSirala(a,b); }).slice(0,5);
+  return { deneme: sonuclar.length, tum: tum, calis: calis, toparladi: toparladi };
+}
+function kzDurumSatiri(o){
+  var ders = DERSLER.find(function(d){ return d.k === o.d; });
+  return '<div class="kz-sat"><div class="kz-ad"><span style="color:' + ders.r + '">' + ders.a + ':</span> ' + htmlKacis(o.a) + '</div>' +
+    '<div class="kz-say">' + o.h.map(function(x){ return x.dg + '/' + x.s; }).join(' → ') + ' doğru</div></div>';
+}
+function kzDurumBolumleri(k){
+  var bos = function(m){ return '<p class="kz-etiket">' + m + '</p>'; };
+  var html = '<div class="kz-etiket"><strong>Önce bunlara çalış</strong></div>' +
+    (k.calis.length ? k.calis.map(kzDurumSatiri).join('') : bos(k.deneme > 1 ? 'Birden çok denemede tekrar eden eksik yok.' : 'Belirgin eksik yok.'));
+  html += '<div class="kz-etiket" style="margin-top:14px"><strong>Toparladıkların</strong></div>' +
+    (k.toparladi.length ? k.toparladi.map(kzDurumSatiri).join('') : bos(k.deneme > 1 ? 'Henüz toparlanan kazanım görünmüyor.' : 'İkinci deneme yüklenince burada görünecek.'));
+  return html;
+}
+function kzDurumKarti(ogrNo){
+  var k = kzDurum(ogrNo);
+  if (!k.tum.length) return '';
+  return '<div class="kart" style="margin-top:20px"><div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-bullseye"></i> Kazanım Durumu</div></div>' +
+    kzDurumBolumleri(k) +
+    '<div class="kz-etiket" style="margin-top:14px"><strong>Tüm kazanımlar</strong> (' + k.deneme + ' deneme birlikte)</div>' + kzDersHTML(k.tum) + '</div>';
+}
 function kzKarneHTML(s){
   var zayif = kzTopla([s], vt()).filter(function(o){ return o.dg < o.s; }).sort(kzZayifSirala).slice(0,3);
   if (!zayif.length) return '';
@@ -11029,6 +11078,10 @@ function gelisimYazdir() {
   grafikler.push({ id: 'g-gel-puan', config: lineConfig('Puan', puanlar, '#0f1e35', puanMax) });
 
   html += '</div>';
+
+  var kzD = kzDurum(hedefNo);
+  if (kzD.tum.length) html += '<style>.kz-sat{display:flex;justify-content:space-between;gap:12px;font-size:10px;padding:4px 0;border-bottom:1px solid #e2e8f0;page-break-inside:avoid}.kz-say{white-space:nowrap;color:#475569}.kz-etiket{font-size:10.5px;margin:8px 0 4px;color:#1e293b}</style>' +
+    hBolum('Kazanım Durumu') + kzDurumBolumleri(kzD);
 
   html += hImza('veli');
   html += hFooter();
