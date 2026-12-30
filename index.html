@@ -1034,6 +1034,7 @@ input[type="file"]:hover{border-color:var(--accent);}
           <select id="kz-ders" onchange="kazanimCiz()"></select>
           <select id="kz-sube" onchange="kazanimCiz()"></select>
           <select id="kz-ogr" onchange="kazanimCiz()"></select>
+          <select id="kz-sira" onchange="kazanimCiz()" title="Kazanım sıralaması"></select>
           <select id="kz-gorunum" onchange="kazanimCiz()"><option value="kars">Karşılaştırmalı</option><option value="toplu">Toplu (hepsi birlikte)</option></select>
           <label class="kz-cip" id="kz-ortak-kap"><input type="checkbox" id="kz-ortak" checked onchange="kazanimCiz()"> Yalnız birden çok denemede sorulanlar</label>
         </div>
@@ -6696,7 +6697,7 @@ function kzTopla(sonuclar, db){
       var e = liste[x[0]];
       if (!e) return;
       var anahtar = e.d + '|' + (e.k || pdfSade(e.a));
-      var o = t[anahtar] || (t[anahtar] = { anahtar: anahtar, d: e.d, k: e.k, a: e.a, s: 0, dg: 0, yn: 0, ogr: {} });
+      var o = t[anahtar] || (t[anahtar] = { anahtar: anahtar, sira: x[0], d: e.d, k: e.k, a: e.a, s: 0, dg: 0, yn: 0, ogr: {} });
       o.s += x[1]; o.dg += x[2]; o.yn += x[3];
       var q = o.ogr[s.ogrenci_no] || (o.ogr[s.ogrenci_no] = { ad: s.ogrenci_adi, sinif: s.sinif, sube: s.sube, s: 0, dg: 0 });
       q.s += x[1]; q.dg += x[2];
@@ -6709,6 +6710,29 @@ function kzOran(o){ return o.s ? Math.round(o.dg * 100 / o.s) : 0; }
 function kzRenk(y){ return y < 40 ? '#e85d4a' : y < 70 ? '#e8a838' : '#27c08a'; }
 // En zayıf önce; aynı başarıda çok soru çıkan önce
 function kzZayifSirala(a,b){ return kzOran(a) - kzOran(b) || b.s - a.s; }
+// Ünite sırası: MEB kazanım kodundaki sayılar. Kodu olmayanlar (İngilizce) karnedeki sırasıyla sona gelir.
+function kzUniteSirala(a,b){
+  if (!a.k || !b.k) return (a.k ? 0 : 1) - (b.k ? 0 : 1) || a.sira - b.sira;
+  var x = a.k.match(/\d+/g) || [], y = b.k.match(/\d+/g) || [];
+  for (var i = 0; i < Math.max(x.length, y.length); i++){
+    var f = (+x[i] || 0) - (+y[i] || 0);
+    if (f) return f;
+  }
+  return a.sira - b.sira;
+}
+// Karşılaştırmada son sorulduğu denemedeki oran; değişim ilk ve son sorulduğu deneme arasında
+function kzSonOran(r){ return r.h ? kzOran(r.h.filter(Boolean).pop()) : kzOran(r); }
+function kzFark(r){ var l = r.h.filter(Boolean); return l.length < 2 ? null : kzOran(l[l.length - 1]) - kzOran(l[0]); }
+function kzSiralayici(olcut){
+  if (olcut === 'az') return function(a,b){ return kzSonOran(a) - kzSonOran(b) || kzUniteSirala(a,b); };
+  if (olcut === 'cok') return function(a,b){ return kzSonOran(b) - kzSonOran(a) || kzUniteSirala(a,b); };
+  if (olcut === 'dusen' || olcut === 'yukselen') return function(a,b){
+    var x = kzFark(a), y = kzFark(b);
+    if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0) || kzUniteSirala(a,b);
+    return (olcut === 'dusen' ? x - y : y - x) || kzUniteSirala(a,b);
+  };
+  return kzUniteSirala;
+}
 
 function kzSatirHTML(o, ek){
   var y = kzOran(o), bos = o.s - o.dg - o.yn;
@@ -6719,9 +6743,9 @@ function kzSatirHTML(o, ek){
 }
 
 // Ders ders açılır liste
-function kzDersHTML(liste, satir){
+function kzDersHTML(liste, satir, olcut){
   return DERSLER.map(function(dr){
-    var l = liste.filter(function(o){ return o.d === dr.k; }).sort(kzZayifSirala);
+    var l = liste.filter(function(o){ return o.d === dr.k; }).sort(kzSiralayici(olcut));
     if (!l.length) return '';
     var top = l.reduce(function(a,o){ return { s: a.s + o.s, dg: a.dg + o.dg }; }, { s: 0, dg: 0 });
     return '<details class="kz-ders"><summary><span style="color:' + dr.r + '">' + dr.emoji + ' ' + dr.a + '</span><span>' + l.length + ' kazanım · %' + kzOran(top) + '</span></summary>' +
@@ -6772,6 +6796,7 @@ function kazanimInit(){
     KZ_SECILI = KZ_SECILI.filter(function(id){ return kzDenemeler(db).some(function(d){ return d.id === id; }); });
     if (!KZ_SECILI.length) KZ_SECILI = null;
   }
+  document.getElementById('kz-sira').value = '';
   kazanimCiz();
 }
 
@@ -6799,7 +6824,7 @@ function kzVeri(){
   var karsilastir = denemeler.length > 1 && document.getElementById('kz-gorunum').value !== 'toplu';
   var ders = document.getElementById('kz-ders').value;
   var dersSuz = function(o){ return !ders || o.d === ders; };
-  var v = { db: db, denemeler: denemeler, sube: sube, ogr: ogr, ders: ders, karsilastir: karsilastir,
+  var v = { db: db, denemeler: denemeler, sube: sube, ogr: ogr, ders: ders, sira: document.getElementById('kz-sira').value, karsilastir: karsilastir,
             toplam: kzTopla(sonuclar, db).filter(dersSuz), satirlar: [], gizlenen: 0 };
   if (!karsilastir) return v;
 
@@ -6812,7 +6837,7 @@ function kzVeri(){
   v.toplam.forEach(function(o){
     var h = tek.map(function(m){ return m[o.anahtar] || null; });
     if (yalnizOrtak && h.filter(Boolean).length < 2){ v.gizlenen++; return; }
-    v.satirlar.push({ d: o.d, k: o.k, a: o.a, h: h });
+    v.satirlar.push({ d: o.d, k: o.k, a: o.a, sira: o.sira, h: h });
   });
   // Ders özeti: her denemede o dersin bütün kazanım soruları
   v.ozet = DERSLER.filter(function(dr){ return !ders || dr.k === ders; }).map(function(dr){
@@ -6855,9 +6880,7 @@ function kzKarsilastirmaHTML(v, baslik){
   DERSLER.forEach(function(dr){
     var l = v.satirlar.filter(function(r){ return r.d === dr.k; });
     if (!l.length) return;
-    // En son sorulduğunda en zayıf olan üstte
-    var son = function(r){ return kzOran(r.h.filter(Boolean).pop()); };
-    l.sort(function(a,b){ return son(a) - son(b); });
+    l.sort(kzSiralayici(v.sira));
     html += bas(dr.a) + kzTabloHTML(v, 'Kazanım', l, function(r){ return htmlKacis(r.a) + (r.k ? ' <span class="kz-kod">' + r.k + '</span>' : ''); });
   });
   if (v.gizlenen) html += '<p class="kz-etiket">' + v.gizlenen + ' kazanım seçili denemelerin yalnız birinde sorulduğu için listede yok.</p>';
@@ -6886,6 +6909,11 @@ function kazanimCiz(){
       .map(function(s){ return [s.ogrenci_no, s.ogrenci_adi + ' (' + s.sinif + '/' + s.sube + ')']; })))
       .sort(function(a,b){ return a[1].localeCompare(b[1], 'tr'); }));
 
+  var olcutler = [['az', 'En az başarılandan en çoğa'], ['cok', 'En çok başarılandan en aza']];
+  if (secili.length > 1 && document.getElementById('kz-gorunum').value !== 'toplu')
+    olcutler.push(['dusen', 'En çok gerileyen üstte'], ['yukselen', 'En çok gelişen üstte']);
+  kzSecenek('kz-sira', 'Ünite sırası', olcutler);
+
   var v = kzVeri();
   var coklu = v.denemeler.length > 1;
   document.getElementById('kz-gorunum').style.display = coklu ? '' : 'none';
@@ -6894,14 +6922,14 @@ function kazanimCiz(){
   if (!denemeli.length){ kap.innerHTML = '<div class="dn-bos">Kazanım verisi yok. Sonuç Yükle ekranından karne PDF\'ini yükleyin.</div>'; return; }
   if (!v.toplam.length){ kap.innerHTML = '<div class="dn-bos">Bu seçim için kazanım verisi yok. En az bir deneme işaretleyin.</div>'; return; }
   if (v.karsilastir){ kap.innerHTML = kzKarsilastirmaHTML(v); return; }
-  kap.innerHTML = '<p class="kz-etiket">Ders adına tıklayın; en zayıf kazanım en üstte.' + (v.ogr ? '' : ' Bir kazanıma tıklayınca eksiği olan öğrenciler görünür.') + '</p>' +
+  kap.innerHTML = '<p class="kz-etiket">Ders adına tıklayın.' + (v.ogr ? '' : ' Bir kazanıma tıklayınca eksiği olan öğrenciler görünür.') + '</p>' +
     kzDersHTML(v.toplam, v.ogr ? null : function(o){
       var eksik = Object.values(o.ogr).filter(function(q){ return q.dg * 2 < q.s || (q.s === 1 && !q.dg); })
         .sort(function(a,b){ return a.ad.localeCompare(b.ad, 'tr'); });
       return '<details class="kz-ogr"><summary>' + kzSatirHTML(o) + '</summary><div>' +
         (eksik.length ? '<strong>' + eksik.length + ' öğrencide eksik:</strong> ' + eksik.map(function(q){ return htmlKacis(q.ad) + ' (' + q.sinif + '/' + q.sube + ')'; }).join(', ') : 'Belirgin eksiği olan öğrenci yok.') +
         '</div></details>';
-    });
+    }, v.sira);
   if (v.ders) Array.from(kap.querySelectorAll('.kz-ders')).forEach(function(el){ el.open = true; });
 }
 
@@ -6920,7 +6948,7 @@ function kazanimYazdir(){
   else {
     html += kzDenemeListesi(v);
     DERSLER.forEach(function(dr){
-      var l = v.toplam.filter(function(o){ return o.d === dr.k; }).sort(kzZayifSirala);
+      var l = v.toplam.filter(function(o){ return o.d === dr.k; }).sort(kzSiralayici(v.sira));
       if (!l.length) return;
       html += hBolum(dr.a) + '<table class="kz-tablo"><thead><tr><th>Kazanım</th><th class="kz-h">Soru</th><th class="kz-h">Doğru</th><th class="kz-h">Yanlış</th><th class="kz-h">Boş</th><th class="kz-h">Başarı</th></tr></thead><tbody>' +
         l.map(function(o){
