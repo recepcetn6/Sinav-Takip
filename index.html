@@ -816,10 +816,12 @@ input[type="file"]:hover{border-color:var(--accent);}
       <h1>Sınav Takip Sistemi</h1>
       <p>Deneme sonuçlarınıza kolayca ulaşın</p>
     </div>
+    <form id="g-form" method="post" action="#" onsubmit="girisYap(); return false;">
     <div class="fg"><label>Okul Kodu <span style="color:var(--text-muted);font-weight:400;font-size:10px">(adminler boş bırakabilir)</span></label><input type="text" id="g-okul-kod" placeholder="Örn: DEMO, HKYI26" style="font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:1.5px" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'')"></div>
-    <div class="fg"><label>Kullanıcı Adı</label><input type="text" id="g-kullanici" placeholder="Kullanıcı adınızı girin"></div>
-    <div class="fg"><label>Şifre</label><input type="password" id="g-sifre" placeholder="Şifrenizi girin"></div>
-    <button id="giris-btn" class="btn-giris" onclick="girisYap()"><i class="fas fa-sign-in-alt"></i> Giriş Yap</button>
+    <div class="fg"><label for="g-kullanici">Kullanıcı Adı</label><input type="text" id="g-kullanici" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Kullanıcı adınızı girin"></div>
+    <div class="fg"><label for="g-sifre">Şifre</label><input type="password" id="g-sifre" name="password" autocomplete="current-password" placeholder="Şifrenizi girin"></div>
+    <button type="submit" id="giris-btn" class="btn-giris"><i class="fas fa-sign-in-alt"></i> Giriş Yap</button>
+    </form>
     <div class="hata-msg" id="g-hata"></div>
   </div>
 </div>
@@ -2382,6 +2384,7 @@ async function girisYap(){
   // Bekleyen bir kayıt kalmışsa bitsin, sonra veriyi yerleştir
   await _sbKuyruk;
   veriYukle(v);
+  sifreKaydetOner();
 
   if (v.rol === 'admin'){
     OT = { rol:'admin', kullanici_adi: v.kullanici_adi, ad: v.ad };
@@ -2465,7 +2468,11 @@ function lisansUyariGoster(mesaj){
   if (ana) ana.insertBefore(div, ana.firstChild);
 }
 function hataMesaj(m){const h=document.getElementById('g-hata');h.textContent=m;h.style.display='block';}
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('giris-sayfasi').style.display!=='none')girisYap();});
+// Başarılı girişte tarayıcıya şifreyi kaydetmeyi öner (Chrome, Edge; diğerleri formdan kendisi anlar)
+function sifreKaydetOner(){
+  if (!window.PasswordCredential) return;
+  try { navigator.credentials.store(new PasswordCredential(document.getElementById('g-form'))).catch(function(){}); } catch(e){}
+}
 
 // ============================================================
 // EĞİTİM ÖĞRETİM YILI
