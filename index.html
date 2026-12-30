@@ -6527,42 +6527,56 @@ async function pdfCozumle(dosyalar){
 
   // Karneleri liste ile karşılaştır
   var kazanimlar = [], kazSira = {};
-  // Bir derste sınavdakinden fazla soru görünüyorsa yayınevinin kazanım tablosu bozuktur:
-  // o dersin kazanımları kimse için alınmaz (netler listeden gelir)
-  var bozuk = {};
-  karneler.forEach(function(k){
-    var t = [0,0,0,0,0,0];
-    k.kaz.forEach(function(x){ t[x.k] += x.s; });
-    t.forEach(function(v, j){ if (v > PDF_SORU[j]) bozuk[j] = v; });
-  });
-  Object.keys(bozuk).forEach(function(j){
-    uyari.push('Karnede ' + PDF_DERS_AD[j] + ' kazanım tablosu hatalı (' + PDF_SORU[j] + ' soruluk derste ' + bozuk[j] + ' soru görünüyor). ' +
-      PDF_DERS_AD[j] + ' netleri listeden yüklenecek, ' + PDF_DERS_AD[j] + ' kazanım analizi alınmayacak.');
-  });
+  var eslesen = [], kullanildi = [];
   karneler.forEach(function(k){
     var adaylar = listeVar ? ogrenciler.filter(function(o){ return o.no === k.no; }) : (k.ogr ? [k.ogr] : []);
     if (!listeVar && !k.ogr) return;
     if (adaylar.length > 1) adaylar = adaylar.filter(function(o){ return pdfSade(o.ad) === pdfSade(k.ad); });
     if (adaylar.length !== 1){ hata.push('Karne ' + k.no + ' ' + k.ad + ': listede tek karşılığı yok'); return; }
     var o = adaylar[0];
-    if (o.kz){ hata.push(o.no + ' ' + o.ad + ': iki karnesi var'); return; }
-    var s = [0,0,0,0,0,0], d = [0,0,0,0,0,0], y = [0,0,0,0,0,0], kz = {};
-    k.kaz.forEach(function(x){
+    if (kullanildi.indexOf(o) >= 0){ hata.push(o.no + ' ' + o.ad + ': iki karnesi var'); return; }
+    kullanildi.push(o);
+    // Karnenin sonuç tablosu listeyle aynı olmalı; değilse yanlış dosya ya da yanlış veri
+    var tabloTamam = !listeVar;
+    if (listeVar && k.ana){
+      tabloTamam = k.ana.d.join() === o.d.join() && k.ana.y.join() === o.y.join();
+      if (!tabloTamam){ hata.push(o.no + ' ' + o.ad + ': karnedeki sonuç tablosu listeyle tutmuyor'); return; }
+    }
+    eslesen.push({ k: k, o: o, tabloTamam: tabloTamam });
+  });
+
+  // Kazanım tablosu sonuçlarla tutmayan dersin kazanımları kimse için alınmaz
+  var bozuk = {};
+  eslesen.forEach(function(e){
+    var s = [0,0,0,0,0,0], d = [0,0,0,0,0,0], y = [0,0,0,0,0,0];
+    e.k.kaz.forEach(function(x){ s[x.k] += x.s; d[x.k] += x.d; y[x.k] += x.y; });
+    for (var j = 0; j < 6; j++){
+      if (s[j] === PDF_SORU[j] && d[j] === e.o.d[j] && y[j] === e.o.y[j]) continue;
+      // Sonuç tablosu doğrulanamadıysa hangisinin doğru olduğu bilinemez
+      if (!e.tabloTamam && s[j] <= PDF_SORU[j]){
+        hata.push(e.o.no + ' ' + e.o.ad + ': ' + PDF_DERS_AD[j] + ' karnede ' + d[j] + 'D ' + y[j] + 'Y (' + s[j] + ' soru), listede ' + e.o.d[j] + 'D ' + e.o.y[j] + 'Y');
+        continue;
+      }
+      bozuk[j] = (bozuk[j] || 0) + 1;
+    }
+  });
+  var atlanan = Object.keys(bozuk).map(function(j){ return PDF_DERS_AD[j]; });
+  Object.keys(bozuk).forEach(function(j){
+    uyari.push('Karnede ' + PDF_DERS_AD[j] + ' kazanım tablosu ' + bozuk[j] + ' öğrencide sonuçlarla tutmuyor. ' +
+      PDF_DERS_AD[j] + ' netleri yüklenecek, ' + PDF_DERS_AD[j] + ' kazanım analizi alınmayacak.');
+  });
+
+  eslesen.forEach(function(es){
+    var kz = {};
+    es.k.kaz.forEach(function(x){
       if (x.k in bozuk) return;
-      s[x.k] += x.s; d[x.k] += x.d; y[x.k] += x.y;
       var e = pdfKazanimEsle(x);
       var anahtar = e.d + '|' + (e.k || pdfSade(e.a));
       if (!(anahtar in kazSira)){ kazSira[anahtar] = kazanimlar.length; kazanimlar.push(e); }
       var t = kz[kazSira[anahtar]] || (kz[kazSira[anahtar]] = [kazSira[anahtar], 0, 0, 0]);
       t[1] += x.s; t[2] += x.d; t[3] += x.y;
     });
-    for (var j = 0; j < 6; j++){
-      if (j in bozuk) continue;
-      if (s[j] !== PDF_SORU[j] || d[j] !== o.d[j] || y[j] !== o.y[j]){
-        hata.push(o.no + ' ' + o.ad + ': ' + PDF_DERS_AD[j] + ' karnede ' + d[j] + 'D ' + y[j] + 'Y (' + s[j] + ' soru), listede ' + o.d[j] + 'D ' + o.y[j] + 'Y');
-      }
-    }
-    o.kz = Object.values(kz);
+    es.o.kz = Object.values(kz);
   });
   if (!karneler.length && ogrenciler.length) uyari.push('Karne sayfası yok: netler yüklenir, kazanım analizi olmaz.');
   else {
@@ -6570,7 +6584,7 @@ async function pdfCozumle(dosyalar){
     if (karnesiz.length) uyari.push(karnesiz.length + ' öğrencinin karnesi yok: ' + karnesiz.slice(0,5).map(function(o){ return o.no + ' ' + o.ad; }).join(', '));
   }
   if (!listeVar) ogrenciler.sort(function(a,b){ return (b.puan || b.n[6]) - (a.puan || a.n[6]); });
-  return { ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari,
+  return { ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari, atlanan: atlanan,
            sinavAdi: Object.values(adlar)[0] || '' };
 }
 
@@ -6610,7 +6624,7 @@ async function pdfIncele(){
     '<div class="fg"><label>Deneme</label><select id="pdf-hedef" onchange="pdfHedefSecildi()">' + secenek + '</select></div>' +
     '<div id="pdf-yeni" style="display:none;margin-top:8px" class="grid-2"><div class="fg" style="margin:0"><label>Deneme adı</label><input type="text" id="pdf-yeni-ad" value="' + htmlKacis(r.sinavAdi) + '"></div>' +
     '<div class="fg" style="margin:0"><label>Sınav tarihi</label><input type="date" id="pdf-yeni-tarih"></div></div>' +
-    '<button class="btn btn-p" style="margin-top:12px" onclick="pdfOnayla()"><i class="fas fa-cloud-upload-alt"></i> Onayla ve Yükle</button>';
+    '<button class="btn btn-p" style="margin-top:12px" onclick="pdfOnayla()"><i class="fas fa-cloud-upload-alt"></i> ' + (r.atlanan.length ? 'Uyarıları Onayla ve Yükle' : 'Onayla ve Yükle') + '</button>';
 }
 
 function pdfHedefSecildi(){
@@ -6626,6 +6640,7 @@ function pdfOnayla(){
   if (db.salt_okunur){ alert('Geçmiş yıla sonuç yüklenemez. Üstten güncel yılı seçin.'); return; }
   var hedef = document.getElementById('pdf-hedef').value, dId;
   if (!hedef){ alert('Lütfen denemeyi seçin.'); return; }
+  if (r.atlanan.length && !confirm('DİKKAT: ' + r.atlanan.join(', ') + ' dersinin kazanımları karnede hatalı olduğu için YÜKLENMEYECEK.\n\nNetler ve diğer derslerin kazanımları yüklenecek. Onaylıyor musunuz?')) return;
   if (hedef === 'yeni'){
     var ad = document.getElementById('pdf-yeni-ad').value.trim(), tarih = document.getElementById('pdf-yeni-tarih').value;
     if (!ad || !tarih){ alert('Deneme adı ve tarihini girin.'); return; }
