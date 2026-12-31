@@ -1121,7 +1121,7 @@ input[type="file"]:hover{border-color:var(--accent);}
 
     <div class="sayfa" id="sayfa-yukle">
       <div class="kart">
-        <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-pdf"></i> PDF'ten Sonuç Yükle (8. sınıf)</div></div>
+        <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-pdf"></i> PDF'ten Sonuç Yükle</div></div>
         <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin-bottom:12px">Yayınevinin net listesini, karne PDF'ini ya da ikisini birlikte seçin. İkisi birlikte seçilirse karşılaştırılır; tutmayan bir sayı varsa yükleme yapılmaz. Kazanım analizi için karne gerekir.</p>
         <div class="fg"><label>PDF dosyaları (liste ve/veya karne)</label><input type="file" id="pdf-dosya" accept=".pdf" multiple></div>
         <button class="btn btn-p" onclick="pdfIncele()" style="margin-top:8px"><i class="fas fa-search"></i> PDF'i İncele</button>
@@ -6169,9 +6169,579 @@ const MEB_KAZANIM = {
 // İki yayınevi düzeni tanınır. Tanınmayan sayfa ya da tutmayan tek bir sayı
 // varsa yükleme yapılmaz. Okuma tarayıcıda olur, dosya bir yere gönderilmez.
 // ============================================================
+// MEB 5-7. sınıf öğrenme çıktıları (Türkiye Yüzyılı Maarif Modeli, tymm.meb.gov.tr)
+const MEB_KAZANIM_57 = {
+"T.D.5.3.": "Dinleyeceğinin/izleyeceğinin içeriğine yönelik tahminde bulunabilme",
+"T.D.5.4.": "Dinlediğinde/izlediğinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.D.5.5.": "Dinlediğinin/izlediğinin yüzey anlamını belirleyebilme",
+"T.D.5.13.": "Dinlediğinin/izlediğinin anahtar kelimelerini belirlemeye yönelik çözümleme yapabilme",
+"T.D.5.17.": "Dinlediğinden/izlediğinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.O.5.2.": "Akıcı okuyabilme",
+"T.O.5.3.": "Okumada strateji, yöntem ve teknik seçimlerini yönetebilme",
+"T.O.5.4.": "Okuyacağı metnin içeriğine yönelik tahminde bulunabilme",
+"T.O.5.5.": "Metinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.O.5.6.": "Metnin yüzey anlamını belirleyebilme",
+"T.O.5.7.": "Görselle iletilen anlamı belirleyebilme",
+"T.O.5.15.": "Metnin anahtar kelimelerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.20.": "Metinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.K.5.1.": "Konuşma sürecini yönetebilme",
+"T.K.5.7.": "Hazırlıksız konuşma yapabilme",
+"T.K.5.8.": "Konuşmasında sesini uygun şekilde kullanabilme",
+"T.K.5.17.": "Konuşmasını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.K.5.20.": "Konuşmasında beden dilini kullanabilme",
+"T.Y.5.1.": "Yazma sürecini yönetebilme",
+"T.Y.5.2.": "Yazmada strateji, yöntem ve teknik seçimlerini yönetebilme",
+"T.Y.5.3.": "Yazısında içerik ve yapıya yönelik seçimlerini yönetebilme",
+"T.Y.5.6.": "Yazılı üretim ve yazılı etkileşiminde tahminlerinden yararlanabilme",
+"T.Y.5.13.": "Yazısını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.Y.5.16.": "Yazım ve noktalama işaretleriyle ilgili kuralları uygulayabilme",
+"T.D.5.1.": "Dinlemede/izlemede materyal seçimini yönetebilme",
+"T.D.5.2.": "Dinlemede/izlemede strateji ve yöntem seçimlerini yönetebilme",
+"T.D.5.11.": "Öyküleyici metinde hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.5.14.": "Dinlediğinin/izlediğinin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.1.": "Okumada materyal seçimini yönetebilme",
+"T.O.5.17.": "Şiirin biçim özelliklerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.19.": "Metindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.22.": "Okuma sürecini değerlendirebilme",
+"T.K.5.2.": "Konuşmada yöntem ve teknik seçimlerini yönetebilme",
+"T.K.5.3.": "Konuşmasında amaç ve içeriğe yönelik seçimlerini yönetebilme",
+"T.K.5.9.": "Konuşmasında tahminlerinden yararlanabilme",
+"T.K.5.19.": "Uygun bağlantı ifadelerini kullanabilme",
+"T.Y.5.15.": "Uygun bağlantı ifadelerini kullanabilme",
+"T.Y.5.17.": "Yazma sürecini değerlendirebilme",
+"T.D.5.6.": "Basit çıkarımlar yoluyla dinlediğinin/izlediğinin derin anlamını belirleyebilme",
+"T.D.5.18.": "Çoklu ortam ögelerine yönelik çözümleme yapabilme",
+"T.D.5.20.": "Dinleme/izleme sürecini değerlendirebilme",
+"T.O.5.11.": "Metindeki unsurları sınıflandırabilme",
+"T.O.5.13.": "Öyküleyici metinde hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.16.": "Metnin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.18.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.K.5.4.": "İletişimi sürdürmek amacıyla soru sorabilme",
+"T.K.5.6.": "Yaratıcı konuşma yapabilme",
+"T.K.5.16.": "Düşünceyi geliştirme yollarını kullanarak konuşmasını yapılandırabilme",
+"T.K.5.21.": "Konuşma sürecini değerlendirebilme",
+"T.Y.5.4.": "Yazısında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.Y.5.5.": "Yaratıcı yazı yazabilme",
+"T.Y.5.8.": "Yazısında sınıflandırma yapabilme",
+"T.D.5.7.": "Üst düzey çıkarımlar yoluyla dinlediğinin/izlediğinin derin anlamını be lirleyebilme",
+"T.D.5.9.": "Dinlediğindeki/izlediğindeki unsurları sınıflandırabilme",
+"T.D.5.10.": "Dinlediğini/izlediğini yorumlayabilme",
+"T.D.5.15.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.8.": "Basit çıkarımlar yoluyla metnin derin anlamını belirleyebilme",
+"T.O.5.9.": "Üst düzey çıkarımlar yoluyla metnin derin anlamını belirleyebilme",
+"T.O.5.10.": "Okuduklarını karşılaştırabilme",
+"T.O.5.21.": "Okuduğunu özetleyebilme",
+"T.K.5.5.": "Konuşmasında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.K.5.11.": "Konuşmasında sınıflandırma yapabilme",
+"T.K.5.12.": "Yorumunu sözlü olarak ifade edebilme",
+"T.Y.5.7.": "Yazısında karşılaştırma yapabilme",
+"T.Y.5.10.": "Yazılı olarak özetleyebilme",
+"T.Y.5.12.": "Düşünceyi geliştirme yollarını kullanarak metni yapılandırabilme",
+"T.D.5.8.": "Dinlediklerini/izlediklerini karşılaştırabilme",
+"T.D.5.16.": "Dinlediğindeki/izlediğindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.5.19.": "Dinlediğini/izlediğini özetleyebilme",
+"T.O.5.12.": "Metni yorumlayabilme",
+"T.K.5.10.": "Konuşmasında karşılaştırma yapabilme",
+"T.K.5.13.": "Sözlü olarak özetleyebilme",
+"T.K.5.18.": "Konuşmasında açık ve örtük ifadeleri kullanabilme",
+"T.Y.5.9.": "Yorumunu yazılı olarak ifade edebilme",
+"T.Y.5.14.": "Yazısında açık ve örtük ifadeleri kullanabilme",
+"T.D.5.12.": "Bilgilendirici metinde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.O.5.5.14.": "Bilgilendirici metinde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.K.5.14.": "Sözlü olarak tartışabilme",
+"T.K.5.15.": "Hazırlıklı konuşmasını yapılandırabilme",
+"T.Y.5.11.": "Yazılı üretiminde ve yazılı etkileşiminde tartışabilme",
+"T.D.6.1.": "Dinlemede/izlemede materyal seçimini yönetebilme",
+"T.D.6.2.": "Dinlemede/izlemede strateji ve yöntem seçimlerini yönetebilme",
+"T.D.6.4.": "Dinlediğinde/izlediğinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.D.6.5.": "Dinlediğinin/izlediğinin yüzey anlamını belirleyebilme",
+"T.D.6.15.": "Bilgilendirici metinde anahtar kelimeleri belirlemeye yönelik çözümleme yapabilme",
+"T.D.6.19.": "Dinlediğinden/izlediğinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.D.6.25.": "Dinleme/izleme sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.O.6.1.": "Okumada materyal seçimini yönetebilme",
+"T.O.6.2.": "Sesli ve sessiz okurken akıcı okuma unsurlarını yönetebilme",
+"T.O.6.3.": "Okumada strateji ve yöntem seçimlerini yönetebilme",
+"T.O.6.4.": "Okuyacağı metnin içeriğine yönelik tahminde bulunabilme",
+"T.O.6.5.": "Metinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.O.6.6.": "Metnin yüzey anlamını belirleyebilme",
+"T.O.6.16.": "Bilgilendirici metinde anahtar kelimeleri belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.21.": "Metinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.O.6.27.": "Okuma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.K.6.1.": "Konuşma sürecini yönetebilme",
+"T.K.6.2.": "Konuşma yöntem ve tekniklerine yönelik seçimlerini yönetebilme",
+"T.K.6.3.": "Konuşmasında amaç ve içeriğe yönelik seçimlerini yönetebilme",
+"T.K.6.9.": "Konuşmasında sesini uygun şekilde kullanabilme",
+"T.K.6.22.": "Konuşmasını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.K.6.26.": "Konuşma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.Y.6.1.": "Yazma sürecini yönetebilme",
+"T.Y.6.2.": "Yazma strateji, yöntem ve tekniklerine yönelik seçimlerini yönetebilme",
+"T.Y.6.3.": "Yazısında içerik ve yapıya yönelik seçimlerini yönetebilme",
+"T.Y.6.18.": "Yazısını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.Y.6.21.": "Yazım kuralları ve noktalama işaretlerini uygulayabilme",
+"T.Y.6.22.": "Yazma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.D.6.3.": "Dinleyeceğinin/izleyeceğinin içeriğine yönelik tahminde bulunabilme",
+"T.D.6.6.": "Görselle iletilen anlamı belirleyebilme",
+"T.D.6.7.": "Dinlediğinin/izlediğinin derin anlamını belirlemeye yönelik basit çıkarımlar yapabilme",
+"T.D.6.8.": "Dinlediğinin/izlediğinin derin anlamını belirlemeye yönelik üst düzey çıkarımlar yapabilme",
+"T.D.6.9.": "Dinlediğini/izlediğini kendi içinde karşılaştırabilme",
+"T.D.6.11.": "Dinlediğindeki/izlediğindeki unsurları sınıflandırabilme",
+"T.O.6.8.": "Metnin derin anlamını belirlemeye yönelik basit çıkarımlar yapabilme",
+"T.O.6.9.": "Metnin derin anlamını belirlemeye yönelik üst düzey çıkarımlar yapabilme",
+"T.O.6.10.": "Metin içi karşılaştırma yapabilme",
+"T.O.6.11.": "Metinler arası karşılaştırma yapabilme",
+"T.O.6.12.": "Metindeki unsurları sınıflandırabilme",
+"T.O.6.23.": "Okuduğunu özetleyebilme",
+"T.K.6.4.": "Konuşmasında ön bilgilerinden yararlanabilme",
+"T.K.6.5.": "Konuşmasında uygun tepki verebilme",
+"T.K.6.7.": "Yaratıcı konuşma yapabilme",
+"T.K.6.8.": "Hazırlıksız konuşma yapabilme",
+"T.K.6.12.": "Konuşmasında karşılaştırma yapabilme",
+"T.K.6.15.": "Sözlü olarak özetleyebilme",
+"T.K.6.25.": "Konuşmasında beden dilini ve mekânı etkili kullanabilme",
+"T.Y.6.4.": "Yazılı üretim ve yazılı etkileşiminde ön bilgilerinden yararlanabilme",
+"T.Y.6.5.": "Yazılı etkileşiminde uygun tepki verebilme",
+"T.Y.6.11.": "Yorumunu yazılı olarak ifade edebilme",
+"T.D.6.10.": "Dinledikleri/izledikleri arasında karşılaştırma yapabilme",
+"T.D.6.17.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.6.20.": "Çoklu ortam ögelerine yönelik çözümleme yapabilme",
+"T.D.6.21.": "Dinlediğini/izlediğini özetleyebilme",
+"T.O.6.7.": "Görselle iletilen anlamı belirleyebilme",
+"T.O.6.17.": "Metnin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.18.": "Şiirin biçim özelliklerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.19.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.K.6.6.": "Konuşmasında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.K.6.13.": "Konuşmasında sınıflandırma yapabilme",
+"T.K.6.14.": "Yorumunu sözlü olarak ifade edebilme",
+"T.K.6.17.": "Sözlü olarak tartışmaya katılabilme",
+"T.Y.6.7.": "Yaratıcı yazı yazabilme",
+"T.Y.6.9.": "Yazısında karşılaştırma yapabilme",
+"T.Y.6.10.": "Yazısında sınıflandırma yapabilme",
+"T.Y.6.17.": "Yazısında düşünceyi geliştirme yollarını kullanabilme",
+"T.D.6.12.": "Dinlediğini/izlediğini yorumlayabilme",
+"T.D.6.14.": "Bilgilendirici metinlerde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.13.": "Metni yorumlayabilme",
+"T.O.6.15.": "Bilgilendirici metinlerde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.22.": "Çoklu ortam ögelerine yönelik çözümleme yapabilme",
+"T.K.6.20.": "Hazırlıklı konuşmasını yapılandırabilme",
+"T.K.6.21.": "Konuşmasında düşünceyi geliştirme yollarını kullanabilme",
+"T.K.6.24.": "Uygun geçiş ve bağlantı ifadelerini kullanabilme",
+"T.Y.6.6.": "Yazısında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.Y.6.12.": "Yazılı olarak özetleyebilme",
+"T.D.6.13.": "Öyküleyici metinlerdeki hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.6.16.": "Metnin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.D.6.18.": "Dinlediğindeki/izlediğindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.14.": "Öyküleyici metinlerdeki hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.6.20.": "Metindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.K.6.10.": "Sözlü sunum yapabilme",
+"T.K.6.11.": "Konuşmasında tahminlerinden yararlanabilme",
+"T.K.6.23.": "Konuşmasında açık ve örtük ifadeleri kullanabilme",
+"T.Y.6.8.": "Yazılı üretim ve yazılı etkileşiminde tahminlerinden yararlanabilme",
+"T.Y.6.14.": "Yazılı üretiminde ve yazılı etkileşiminde tartışabilme",
+"T.Y.6.19.": "Yazısında açık ve örtük ifade etmeye yönelik yapıları kullanabilme",
+"T.Y.6.20.": "Uygun geçiş ve bağlantı ifadelerini kullanabilme",
+"T.D.6.22.": "Dinlediğini/izlediğini değerlendirebilme",
+"T.D.6.23.": "Dinlediğini/izlediğini eleştirebilme",
+"T.D.6.24.": "Dinlediğindeki/izlediğindeki probleme çözüm üretebilme",
+"T.O.6.24.": "Okuduğunu değerlendirebilme",
+"T.O.6.25.": "Metni eleştirebilme",
+"T.O.6.26.": "Metindeki probleme çözüm üretebilme",
+"T.K.6.16.": "Değerlendirmesini sözlü olarak ifade edebilme",
+"T.K.6.18.": "Eleştirisini sözlü olarak ifade edebilme",
+"T.K.6.19.": "Problem çözümüne yönelik konuşma yapabilme",
+"T.Y.6.13.": "Değerlendirmesini yazılı olarak ifade edebilme",
+"T.Y.6.15.": "Eleştirisini yazılı olarak ifade edebilme",
+"T.Y.6.16.": "Problem çözümüne yönelik yazabilme",
+"T.D.7.1.": "Dinlemede/izlemede materyal seçimini yönetebilme",
+"T.D.7.2.": "Dinlemede/izlemede strateji ve yöntem seçimlerini yönetebilme",
+"T.D.7.4.": "Dinlediğinde/izlediğinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.D.7.5.": "Dinlediğinin/izlediğinin yüzey anlamını belirleyebilme",
+"T.D.7.16.": "Metnin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.27.": "Dinleme/izleme sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.O.7.1.": "Okumada materyal seçimini yönetebilme",
+"T.O.7.2.": "Okumada strateji ve yöntem seçimlerini yönetebilme",
+"T.O.7.3.": "Okuyacağı metnin içeriğine yönelik tahminde bulunabilme",
+"T.O.7.4.": "Metinde geçen anlamını bilmediği söz varlığı unsurlarının anlamını tahmin edebilme",
+"T.O.7.5.": "Metnin yüzey anlamını belirleyebilme",
+"T.O.7.21.": "Metinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.O.7.28.": "Okuma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.K.7.1.": "Konuşma sürecini yönetebilme",
+"T.K.7.2.": "Konuşma yöntem ve tekniklerine yönelik seçimlerini yönetebilme",
+"T.K.7.3.": "Konuşmasında amaç ve içeriğe yönelik seçimlerini yönetebilme",
+"T.K.7.4.": "Konuşmasında ön bilgilerinden yararlanabilme",
+"T.K.7.26.": "Konuşma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.Y.7.1.": "Yazma sürecini yönetebilme",
+"T.Y.7.2.": "Yazma strateji, yöntem ve tekniklerine yönelik seçimlerini yönetebilme",
+"T.Y.7.3.": "Yazısında içerik ve yapıya yönelik seçimlerini yönetebilme",
+"T.Y.7.18.": "Yazısını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.Y.7.21.": "Yazım kuralları ve noktalama işaretlerini uygulayabilme",
+"T.Y.7.22.": "Yazma sürecine yönelik öz yansıtma yapabilme/kendini uyarlayabilme",
+"T.D.7.3.": "Dinleyeceğinin/izleyeceğinin içeriğine yönelik tahminde bulunabilme",
+"T.D.7.14.": "Bilgilendirici metinlerde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.17.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.18.": "Dinlediğindeki/izlediğindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.20.": "Dinlediğinden/izlediğinden hareketle söz varlığını geliştirmeye yönelik çözümleme yapabilme",
+"T.D.7.24.": "Medya içeriğini değerlendirebilme",
+"T.O.7.6.": "Görselle iletilen anlamı belirleyebilme",
+"T.O.7.7.": "Metnin derin anlamını belirlemeye yönelik basit çıkarımlar yapabilme",
+"T.O.7.8.": "Metnin derin anlamını belirlemeye yönelik üst düzey çıkarımlar yapabilme",
+"T.O.7.14.": "Bilgilendirici metinlerde metin yapılarından hareketle önemli bilgileri belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.15.": "Bilgilendirici metinde anahtar kelimeleri belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.20.": "Metinde kullanılan ikna etme tekniklerini belirlemeye yönelik çözümleme yapabilme",
+"T.K.7.5.": "Konuşmasında uygun tepki verebilme",
+"T.K.7.7.": "Yaratıcı konuşma yapabilme",
+"T.K.7.8.": "Hazırlıksız konuşma yapabilme",
+"T.K.7.9.": "Konuşmasında sesini uygun şekilde kullanabilme",
+"T.K.7.13.": "Konuşmasında sınıflandırma yapabilme",
+"T.K.7.22.": "Konuşmasını zenginleştirecek biçimde söz varlığını kullanabilme",
+"T.Y.7.4.": "Yazılı üretim ve yazılı etkileşiminde ön bilgilerinden yararlanabilme",
+"T.Y.7.5.": "Yazılı etkileşiminde uygun tepki verebilme",
+"T.Y.7.10.": "Yazısında sınıflandırma yapabilme",
+"T.D.7.7.": "Dinlediğinin/izlediğinin derin anlamını belirlemeye yönelik basit çıkarımlar yapabilme",
+"T.D.7.8.": "Dinlediğinin/izlediğinin derin anlamını belirlemeye yönelik üst düzey çıkarımlar yapabilme",
+"T.D.7.19.": "Dinlediğinde/izlediğinde kullanılan ikna etme tekniklerini belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.23.": "Dinlediğini/izlediğini değerlendirebilme",
+"T.D.7.25.": "Dinlediğini/izlediğini eleştirebilme",
+"T.O.7.16.": "Metnin bölümlerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.17.": "Şiirin biçim özelliklerini belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.18.": "Bilgilendirici metinde düşünceyi geliştirme yollarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.19.": "Metindeki söz sanatlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.23.": "Okuduğunu özetleyebilme",
+"T.K.7.15.": "Sözlü olarak özetleyebilme",
+"T.K.7.17.": "Sözlü olarak tartışmaya katılabilme",
+"T.K.7.21.": "Konuşmasında düşünceyi geliştirme yollarını kullanabilme",
+"T.K.7.25.": "Konuşmasında beden dilini ve mekânı etkili kullanabilme",
+"T.Y.7.9.": "Yazısında karşılaştırma yapabilme",
+"T.Y.7.17.": "Yazısında düşünceyi geliştirme yollarını kullanabilme",
+"T.D.7.6.": "Görselle iletilen anlamı belirleyebilme",
+"T.D.7.11.": "Dinlediğindeki/izlediğindeki unsurları sınıflandırabilme",
+"T.D.7.12.": "Dinlediğini/izlediğini yorumlayabilme",
+"T.O.7.9.": "Metin içi karşılaştırma yapabilme",
+"T.O.7.10.": "Metinler arası karşılaştırma yapabilme",
+"T.O.7.11.": "Metindeki unsurları sınıflandırabilme",
+"T.O.7.22.": "Çoklu ortam ögelerine yönelik çözümleme yapabilme",
+"T.O.7.26.": "Metni eleştirebilme",
+"T.K.7.11.": "Konuşmasında tahminlerinden yararlanabilme",
+"T.K.7.12.": "Konuşmasında karşılaştırma yapabilme",
+"T.K.7.20.": "Hazırlıklı konuşmasını yapılandırabilme",
+"T.K.7.23.": "Konuşmasında açık ve örtük ifadeleri kullanabilme",
+"T.Y.7.6.": "Yazısında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.Y.7.7.": "Yaratıcı yazı yazabilme",
+"T.Y.7.8.": "Yazılı üretim ve yazılı etkileşiminde tahminlerinden yararlanabilme",
+"T.Y.7.12.": "Yazılı olarak özetleyebilme",
+"T.D.7.9.": "Dinlediğini/izlediğini kendi içinde karşılaştırabilme",
+"T.D.7.15.": "Bilgilendirici metinde anahtar kelimeleri belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.22.": "Dinlediğini/izlediğini özetleyebilme",
+"T.O.7.12.": "Metni yorumlayabilme",
+"T.O.7.24.": "Okuduğunu değerlendirebilme",
+"T.O.7.27.": "Metindeki probleme çözüm üretebilme",
+"T.K.7.14.": "Yorumunu sözlü olarak ifade edebilme",
+"T.K.7.16.": "Değerlendirmesini sözlü olarak ifade edebilme",
+"T.K.7.18.": "Eleştirisini sözlü olarak ifade edebilme",
+"T.K.7.19.": "Problem çözümüne yönelik konuşma yapabilme",
+"T.Y.7.11.": "Yorumunu yazılı olarak ifade edebilme",
+"T.Y.7.13.": "Değerlendirmesini yazılı olarak ifade edebilme",
+"T.Y.7.14.": "Yazılı üretiminde ve yazılı etkileşiminde tartışabilme",
+"T.Y.7.15.": "Eleştirisini yazılı olarak ifade edebilme",
+"T.Y.7.16.": "Problem çözümüne yönelik yazabilme",
+"T.D.7.10.": "Dinledikleri/izledikleri arasında karşılaştırma yapabilme",
+"T.D.7.13.": "Öyküleyici metinlerdeki hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.D.7.21.": "Çoklu ortam ögelerine yönelik çözümleme yapabilme",
+"T.O.7.13.": "Öyküleyici metinlerdeki hikâye unsurlarını belirlemeye yönelik çözümleme yapabilme",
+"T.O.7.25.": "Basılı ve dijital medya metinlerini değerlendirebilme",
+"T.K.7.6.": "Konuşmasında çoklu ortam ögeleriyle içerik oluşturabilme",
+"T.K.7.10.": "Sözlü sunum yapabilme",
+"T.K.7.24.": "Uygun geçiş ve bağlantı ifadelerini kullanabilme",
+"T.Y.7.19.": "Yazısında açık ve örtük ifade etmeye yönelik yapıları kullanabilme",
+"T.Y.7.20.": "Uygun geçiş ve bağlantı ifadelerini kullanabilme",
+"SB.5.1.1.": "Dâhil olduğu gruplar ve bu gruplardaki rolleri arasındaki ilişkileri çözümleyebilme",
+"SB.5.1.2.": "Kültürel özelliklere saygı duymanın birlikte yaşamaya etkisini yorumlayabilme",
+"SB.5.1.3.": "Toplumsal birliği sürdürmeye yönelik yardımlaşma ve dayanışma faaliyetlerine katkı sağlayabilme",
+"SB.5.2.1.": "Yaşadığı ilin göreceli konum özelliklerini algılayabilme",
+"SB.5.2.2.": "Yaşadığı ilde doğal ve beşerî çevredeki değişimi neden ve sonuçlarıyla yorumlayabilme",
+"SB.5.2.3.": "Yaşadığı ilde meydana gelebilecek afetlerin etkilerini azaltmaya yönelik farkındalık etkinliği fikrini eyleme dönüştürebilme",
+"SB.5.2.4.": "Ülkemize kara sınırı olan komşu devletler hakkında bilgi toplayabilme",
+"SB.5.3.1.": "Yaşadığı ildeki ortak miras ögelerine ilişkin oluşturduğu ürünü paylaşabilme",
+"SB.5.3.2.": "Anadolu’da ilk yerleşimleri kuran toplumların sosyal hayatlarına yönelik bakış açısı geliştirebilme",
+"SB.5.3.3.": "Mezopotamya ve Anadolu medeniyetlerinin ortak mirasa katkılarını karşılaştırabilme",
+"SB.5.4.1.": "Demokrasi ve cumhuriyet kavramları arasındaki ilişkiyi çözümleyebilme",
+"SB.5.4.2.": "Toplum düzenine etkisi bakımından etkin vatandaş olmanın önemine yönelik çıkarımda bulunabilme",
+"SB.5.4.3.": "Temel insan hak ve sorumluluklarının önemini sorgulayabilme",
+"SB.5.4.4.": "Bir ihtiyaç hâlinde veya sorun karşısında başvuru yapılabilecek kurumlar hakkında bilgi toplayabilme",
+"SB.5.5.1.": "Kaynakları verimli kullanmanın doğa ve insanlar üzerindeki etkisini yorumlayabilme",
+"SB.5.5.2.": "İhtiyaç ve isteklerini karşılamak için gerekli bütçe kaynaklarını yönetebilme",
+"SB.5.5.3.": "Yaşadığı ildeki ekonomik faaliyetleri özetleyebilme",
+"SB.5.6.1.": "Teknolojik gelişmelerin toplum hayatına etkilerini tartışabilme",
+"SB.5.6.2.": "Teknolojik ürünlerin bilinçli kullanımının önemine ilişkin oluşturduğu ürünü paylaşabilme",
+"SB.6.1.1.": "Dâhil olduğu grupların ve bu gruplardaki rollerinin zaman içerisinde değişebileceğine ilişkin çıkarım yapabilme",
+"SB.6.1.2.": "Kültürel bağlarımızın ve millî değerlerimizin toplumsal birliğe etkisini yorumlayabilme",
+"SB.6.1.3.": "Toplumsal hayatta karşılaşılan sorunlara yönelik çözüm önerilerini müzakere edebilme",
+"SB.6.2.1.": "Ülkemizin, kıtaların ve okyanusların konum özelliklerini algılayabilme",
+"SB.6.2.2.": "Ülkemizin doğal ve beşerî çevre özellikleri arasındaki ilişkiyi çözümleyebilme",
+"SB.6.2.3.": "Ülkemizin Türk dünyasıyla kültürel iş birliklerini yorumlayabilme",
+"SB.6.3.1.": "Türkistan’da kurulan ilk Türk devletlerinin medeniyetimize katkılarını sorgulayabilme",
+"SB.6.3.2.": "VII-XIII. yüzyıllar arasında İslam medeniyetinin eğitim, bilim, hukuk, kültür, sanat ve mimari alanlarında insanlığın ortak mirasına katkılarına dair akıl yürütebilme",
+"SB.6.3.3.": "İslamiyet’in kabulüyle Türklerin sosyal ve kültürel hayatlarında meydana gelen değişime tarihsel bağlam oluşturabilme",
+"SB.6.3.4.": "XI-XIII. yüzyıllar arasında meydana gelen siyasi faaliyetler ve askerî mücadelelerin Anadolu’nun Türkleşmesi ve İslamlaşmasına etkisini özetleyebilme",
+"SB.6.4.1.": "Yönetimin karar alma sürecini etkileyen unsurları çözümleyebilme",
+"SB.6.4.2.": "Toplumsal düzenin sürdürülmesinde temel hak ve sorumlulukların önemini yorumlayabilme",
+"SB.6.4.3.": "Vatandaşlık haklarının kullanımında dijitalleşme ve teknolojik gelişmelerin etkilerini sorgulayabilme",
+"SB.6.5.1.": "Ülkemizin kaynakları ile ekonomik faaliyetler arasındaki ilişkiyi çözümleyebilme",
+"SB.6.5.2.": "Ekonomik faaliyetler ve meslekler arasındaki ilişki hakkında çıkarımda bulunabilme",
+"SB.6.5.3.": "Tasarladığı bir ürün için yatırım ve pazarlama proje önerisi hazırlayabilme",
+"SB.6.6.1.": "Ulaşım ve iletişim teknolojilerindeki gelişmelerin kültürel etkileşimdeki rolünü yapılandırabilme",
+"SB.6.6.2.": "Bir ürün veya fikrin telif ve patent haklarıyla ilgili bilgi toplayabilme",
+"SB.7.1.1.": "Dâhil olduğu gruplarda ve sosyal hayatta etkili iletişimin önemini sorgulayabilme",
+"SB.7.1.2.": "Özel gereksinimli bireyler için fırsat eşitliğini sürdürmeye yönelik fikir üretebilme",
+"SB.7.1.3.": "Türk toplumunun millî meseleler karşısında gösterdiği tutum ve davranışlara ilişkin çıkarım yapabilme",
+"SB.7.2.1.": "Küreselleşmenin insan ve toplum hayatında meydana getirdiği değişimi yorumlayabilme",
+"SB.7.2.2.": "Bölgesel ve küresel sorunların çözümünde ülkemizin rolünü özetleyebilme",
+"SB.7.3.1.": "Osmanlı Devleti’nin cihan devleti hâline gelmesini sağlayan politikaları sorgulayabilme",
+"SB.7.3.2.": "Değişen dünya dengeleri karşısında Osmanlı Devleti’nin uyguladığı yenilikleri neden ve sonuçlarıyla yorumlayabilme",
+"SB.7.3.3.": "Osmanlı kültür ve medeniyet unsurlarına ilişkin oluşturduğu ürünü paylaşabilme",
+"SB.7.4.1.": "Türkiye Cumhuriyeti’nin temel niteliklerini özetleyebilme",
+"SB.7.4.2.": "Türkiye Cumhuriyeti Devleti’nin yönetim yapısını çözümleyebilme",
+"SB.7.4.3.": "Ülkemizdeki demokrasinin gelişimini, demokrasinin temel ilkeleri açısından yorumlayabilme",
+"SB.7.4.4.": "Demokrasinin uygulama sürecinde karşılaşılan sorunları özetleyebilme",
+"SB.7.5.1.": "Millî kalkınma hamlelerini neden ve sonuçlarıyla yorumlayabilme",
+"SB.7.5.2.": "Ekonomik gelişmişlik ile üretim, dağıtım ve tüketim döngüsü arasındaki ilişkiyi çözümleyebilme",
+"SB.7.6.1.": "Bilimsel ve teknolojik gelişmelerin gelecekteki toplum hayatına etkilerine ilişkin öngörüde bulunabilme",
+"SB.7.6.2.": "Örnek metinler üzerinden sosyal bilimlerin çalışma alanlarına dair genelleme yapabilme",
+"SB.7.6.3.": "Toplumsal hayatta karşılaşabileceği bir probleme yönelik bilimsel sorgulama yapabilme",
+"DKAB.5.1.1.": "Evrendeki mükemmel düzene ilişkin akıl yürütebilme",
+"DKAB.5.1.2.": "Evrendeki mükemmel düzeni gözlem yoluyla fark edip Allah’ın (cc) varlığı ve birliğini gözleme dayalı tahmin edebilme",
+"DKAB.5.1.3.": "Allah’ın (cc) güzel isimleri hakkında bilgi toplayabilme",
+"DKAB.5.1.4.": "İhlas suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.5.2.1.": "Namaz ibadetini özetleyebilme",
+"DKAB.5.2.2.": "Namazın kılınışını gözlemleyebilme",
+"DKAB.5.2.3.": "Namazın insan hayatına etkileri hakkında düşünebilme",
+"DKAB.5.2.4.": "Tahiyyat duasını ve bu duanın anlamını okuyarak yorumlayabilme",
+"DKAB.5.3.1.": "Kur’an-ı Kerim’in iç düzenini çözümleyebilme",
+"DKAB.5.3.2.": "Kur’an-ı Kerim’in temel özellikleri hakkında bilgi toplayabilme",
+"DKAB.5.3.3.": "Kuran-ı Kerim’in ana konularını sınıflandırabilme",
+"DKAB.5.3.4.": "Kevser suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.5.4.1.": "Peygamberlik hakkında akıl yürütebilme",
+"DKAB.5.4.2.": "Peygamber kıssalarında verilen öğütleri sentezleyebilme",
+"DKAB.5.4.3.": "Kureyş suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.5.5.1.": "Dinin mimarimize etkisini çözümleyebilme",
+"DKAB.5.5.2.": "Camilerin bölümlerini tanıyabilme",
+"DKAB.5.5.3.": "Kültürümüzde yer alan cami örneklerini karşılaştırabilme",
+"DKAB.6.1.1.": "Peygamberlerin insanlara rehber olarak gönderilmesi hakkında bilgi toplayabilme",
+"DKAB.6.1.2.": "Vahiylerin insanlara ilettiği mesajları yapılandırabilme",
+"DKAB.6.1.3.": "İlahi kitaplarla ilgili bilgileri çözümleyebilme",
+"DKAB.6.1.4.": "Felak suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.6.2.1.": "Ramazan ayının oruç ve Kur’an ayı olduğunu çözümleyebilme",
+"DKAB.6.2.2.": "Oruç ibadeti hakkında bilgi toplayabilme",
+"DKAB.6.2.3.": "Oruç ibadetinin insana kazandırdıklarını yapılandırabilme",
+"DKAB.6.2.4.": "İftar duasını ve bu duanın anlamını okuyarak yorumlayabilme",
+"DKAB.6.3.1.": "Doğru sözlü olmayı kendi hayatına yansıtabilme",
+"DKAB.6.3.2.": "Merhametli olmayı yorumlayabilme",
+"DKAB.6.3.3.": "Adap ve nezaket kurallarını özetleyebilme",
+"DKAB.6.3.4.": "Vatanını sevmenin önemi hakkında çıkarım yapabilme",
+"DKAB.6.3.5.": "Kunut dualarını ve bu duaların anlamlarını okuyarak yorumlayabilme",
+"DKAB.6.4.1.": "Hz. Muhammed’in (sav) doğduğu çevreyi tarihsel bağlamda değerlendirebilme",
+"DKAB.6.4.2.": "Hz. Muhammed’in (sav) çocukluk yılları hakkında verilen bilgileri yorumlayabilme",
+"DKAB.6.4.3.": "Hz. Muhammed’in (sav) gençlik yılları hakkında verilen bilgileri yapılandırabilme",
+"DKAB.6.4.4.": "Fil suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.6.5.1.": "Geleneğimizde, edebiyatımızda ve musikimizde dinin izlerini özetleyebilme",
+"DKAB.7.1.1.": "Melekleri sınıflandırabilme",
+"DKAB.7.1.2.": "Ahiret hayatının aşamalarını çözümleyebilme",
+"DKAB.7.1.3.": "Melek ve ahiret inancının insan davranışına etkisi hakkında düşünebilme",
+"DKAB.7.1.4.": "Nâs suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.7.2.1.": "Hac ve umre ibadetlerini inceleyebilme",
+"DKAB.7.2.2.": "Kurban ibadetini yapılandırabilme",
+"DKAB.7.2.3.": "Hac ve kurban ibadetinin kültürümüze yansımalarını gözleme dayalı tahmin edebilme",
+"DKAB.7.2.4.": "Kâfirun suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.7.3.1.": "Din anlayışındaki yorum farklılıklarının sebeplerini sorgulayabilme",
+"DKAB.7.3.2.": "İslam düşüncesindeki yorum biçimlerini sınıflandırabilme",
+"DKAB.7.3.3.": "Kültürümüzdeki tasavvufi yorumları çözümleyebilme",
+"DKAB.7.3.4.": "Alevilik Bektaşilik ile ilgili temel kavramlar ve cem erkânları hakkında bilgi toplayabilme",
+"DKAB.7.4.1.": "Hz. Muhammed’in (sav) Mekke’de yaşadıklarını yorumlayabilme",
+"DKAB.7.4.2.": "Hicret konusunu tarihsel bağlamda değerlendirebilme",
+"DKAB.7.4.3.": "Hz. Muhammed’in (sav) Medine Dönemi konusunu yapılandırabilme",
+"DKAB.7.4.4.": "Nasr suresini ve bu surenin anlamını okuyarak yorumlayabilme",
+"DKAB.7.5.1.": "Yahudilik, Hristiyanlık, Hinduizm ve Budizm dinleri hakkında bilgi toplayabilme",
+"MAT.5.1.1.": "Altı basamaklı sayıları okuma ve yazmayı çok basamaklı sayılara genelleyebilme",
+"MAT.5.1.2.": "Doğal sayılar ve işlemler içeren gerçek yaşam problemlerini çözebilme",
+"MAT.5.1.3.": "Gerçek yaşam durumlarına karşılık gelen kesirleri farklı biçimlerde temsil edebilme",
+"MAT.5.1.4.": "Farklı gösterimlerle ifade edilen kesirlerin karşılaştırılmasına yönelik çıkarım yapabilme",
+"MAT.5.2.1.": "Eşitliğin korunumuna ve işlem özelliklerine yönelik çıkarım yapabilme",
+"MAT.5.2.2.": "Karşılaştığı günlük hayat ya da matematiksel durumlarda işlem önceliğini yorumlayabilme",
+"MAT.5.2.3.": "Sayı ve şekil örüntülerinin kuralına ilişkin muhakeme yapabilme",
+"MAT.5.2.4.": "Temel aritmetik işlem içeren durumlardaki algoritmaları yorumlayabilme",
+"MAT.5.3.1.": "Temel geometrik çizimler için matematiksel araç ve teknolojiden yararlanabilme",
+"MAT.5.3.2.": "Temel geometrik çizimlere dayalı deneyimlerini yansıtabilme",
+"MAT.5.3.3.": "Açıları ölçmek için matematiksel araç ve teknolojiden yararlanabilme",
+"MAT.5.3.4.": "Düzlemde iki veya üç doğrunun birbirine göre durumuna bağlı olarak oluşabilecek açılara dair çıkarım yapabilme",
+"MAT.5.3.5.": "Çokgenleri düzlemde ardışık olarak kesişen doğruların oluşturduğu kapalı şekiller olarak yorumlayabilme",
+"MAT.5.3.6.": "Çokgenlerin özellikleri ile ilgili edindiği deneyimleri yansıtabilme",
+"MAT.5.3.7.": "Matematiksel araç ve teknoloji yardımıyla düzlemde iki noktada kesişen çember çiftinin merkezleri ve kesişim noktalarından biri ile inşa edilen üçgenlerin kenar özelliklerine yönelik çıkarım yapabilme",
+"MAT.5.4.1.": "Kenar uzunlukları doğal sayı olan bir dikdörtgenin çevre uzunluğu verildiğinde kenar uzunluklarını yorumlayabilme",
+"MAT.5.4.2.": "Birim karelerden yola çıkarak dikdörtgenin alanını değerlendirebilme",
+"MAT.5.4.3.": "Kenar uzunlukları doğal sayı olan bir dikdörtgenin alanının ölçüsü verildiğinde çevre uzunluğunu, çevre uzunluğu verildiğinde alanını yorumlayabilme",
+"MAT.5.4.4.": "Dikdörtgenin çevre uzunluğu ve alanı ile ilgili problemleri çözebilme",
+"MAT.5.5.1.": "Kategorik veri ile çalışabilme ve veriye dayalı karar verebilme",
+"MAT.5.5.2.": "Başkaları tarafından oluşturulan kategorik veriye dayalı istatistiksel sonuç veya yorumları tartışabilme",
+"MAT.5.6.1.": "Herhangi bir olayın olasılığının 0 (imkânsız) ile 1 (kesin) arasında (0 ve 1 dâhil) olduğunu (olasılık spektrumu) yorumlayabilme",
+"MAT.5.6.2.": "Olayları az ya da çok olasılıklı şeklinde yapılandırabilme",
+"MAT.6.1.1.": "Karşılaştığı problem durumlarında bir doğal sayının çarpan ve katlarına yönelik muhakeme yapabilme",
+"MAT.6.1.2.": "Bir doğal sayının 2, 3, 4, 5, 6, 9 ve 10 ile tam bölünebilme kriterlerine ilişkin çıkarım yapabilme",
+"MAT.6.1.3.": "Bir doğal sayının asal olma durumunu ve asal çarpanlarını çözümleyebilme",
+"MAT.6.1.4.": "Günlük hayat problemleri ya da matematiksel durumlar üzerinden ortak kat ve ortak böleni yorumlayabilme",
+"MAT.6.1.5.": "Gerçek yaşam durumlarında ondalık gösterimlerin basamak değerlerini kesirlerden yararlanarak yorumlayabilme",
+"MAT.6.1.6.": "Kesir ve bölme işlemi arasındaki ilişkiye yönelik tümevarımsal akıl yürütebilme",
+"MAT.6.1.7.": "Gerçek yaşam durumlarında karşılaşılan kesir, ondalık ve yüzde gösterimleri ile ilgili dört işlem gerektiren problemleri çözebilme",
+"MAT.6.1.8.": "Karşılaştığı günlük hayat ya da matematiksel durumlarda standart uzunluk ölçme birimlerini değerlendirebilme",
+"MAT.6.2.1.": "Gerçek yaşam durumlarında bilinen niceliklerden bilinmeyen niceliklere ilişkin muhakeme yapabilme",
+"MAT.6.2.2.": "Sayı ve şekil örüntülerini yorumlayabilme",
+"MAT.6.2.3.": "Cebirsel ifadeler içeren durumlardaki algoritmaları yorumlayabilme",
+"MAT.6.3.1.": "Düzlemde iki paralel doğru ve bir kesen ile oluşan açıları sınıflandırabilme",
+"MAT.6.3.2.": "Matematiksel araç ve teknolojiden yararlanarak iki paralel doğrunun iki kesenle oluşturduğu şekillerin özelliklerine dair çıkarım yapabilme",
+"MAT.6.3.3.": "Matematiksel araç ve teknolojiden yararlanarak birbirlerini ortalayan doğru parçalarını köşegen kabul eden dörtgenlere yönelik çıkarım yapabilme",
+"MAT.6.3.4.": "Üçgen, yamuk, paralelkenar, eşkenar dörtgen, dikdörtgen ve karenin açıları ile ilgili problemleri çözebilme",
+"MAT.6.4.1.": "Uzunluk ve alan ölçme birimleri arasındaki ilişkilerle ilgili analojik akıl yürütebilme",
+"MAT.6.4.2.": "Dikdörtgenin alan bağıntısına yönelik deneyimlerini paralelkenar ve üçgenin alan bağıntılarına yansıtabilme",
+"MAT.6.4.3.": "Geometrik şekillerin alanları ile modellenen gerçek yaşam durumlarına yönelik problem çözebilme",
+"MAT.6.4.4.": "Çemberin uzunluğu ile çap uzunluğu arasındaki ilişkiye yönelik çıkarım yapabilme",
+"MAT.6.4.5.": "Çap veya yarıçap uzunluğu verilen bir çemberin uzunluğu ile ilgili problemleri çözebilme",
+"MAT.6.4.6.": "Çemberde merkez açının ölçüsü ile gördüğü yayın uzunluğu arasındaki ilişkiye dair tümevarımsal akıl yürütebilme",
+"MAT.6.5.1.": "Kategorik veya nicel (kesikli) veri ile çalışabilme ve veriye dayalı karar verebilme",
+"MAT.6.5.2.": "Başkaları tarafından oluşturulan kategorik veya nicel (kesikli) veriye dayalı istatistiksel sonuç veya yorumları tartışabilme",
+"MAT.6.6.1.": "Bir olayın olasılığını gözleme dayalı tahmin edebilme",
+"MAT.7.1.1.": "Gerçek yaşam ya da matematiksel durumlarda doğal sayı, tam sayı ve rasyonel sayıları yorumlayabilme",
+"MAT.7.1.2.": "Gerçek yaşam durumlarında rasyonel sayıların ondalık gösterimlerini yansıtabilme",
+"MAT.7.1.3.": "Rasyonel sayıların karşılaştırma ve sıralama ilişkilerini yorumlayabilme",
+"MAT.7.1.4.": "Rasyonel sayılar ve işlemler içeren gerçek yaşam problemlerini çözebilme",
+"MAT.7.1.5.": "Gerçek yaşam durumları üzerinden oran ilişkileri hakkında muhakeme yapabilme",
+"MAT.7.1.6.": "Gerçek yaşam durumları üzerinden orantılı durumları yorumlayabilme",
+"MAT.7.1.7.": "Gerçek yaşam durumları üzerinden doğru orantılı durumlara ilişkin problemleri çözebilme",
+"MAT.7.2.1.": "Gerçek yaşam durumları ya da matematiksel durumlar üzerinden cebirsel ifadelerle toplama, çıkarma ve bir rasyonel sayıyla çarpma işlemlerini yorumlayabilme",
+"MAT.7.2.2.": "Birinci dereceden bir bilinmeyenli denklem ve birinci dereceden bir bilinmeyenli eşitsizlik içeren gerçek yaşam problemlerini çözebilme",
+"MAT.7.2.3.": "Sayılar ve özelliklerini içeren ispatlara ilişkin matematiksel muhakeme yapabilme",
+"MAT.7.2.4.": "Temel aritmetik ve cebirsel ifadelerle işlem içeren durumlardaki süreci algoritma ifade yöntemlerini kullanarak yapılandırabilme",
+"MAT.7.3.1.": "Şekillerin yansıma dönüşümü altındaki görüntülerinin oluşturulmasına dair çıkarım yapabilme",
+"MAT.7.3.2.": "Yansıma dönüşümündeki deneyimlerini orta dikme ve açıortay inşasına yansıtabilme",
+"MAT.7.4.1.": "Eş küplerle oluşturulan yapılar ile görünümleri arasındaki ilişkiyi çözümleyebilme",
+"MAT.7.4.2.": "Dikdörtgenler prizmasının yüzey alanını yorumlayabilme",
+"MAT.7.4.3.": "Dikdörtgenler prizmasının hacmini eş nesneler aracılığıyla yorumlayabilme",
+"MAT.7.4.4.": "Dikdörtgenler prizmasının hacim bağıntısını değerlendirebilme",
+"MAT.7.4.5.": "Hacim ölçme birimleri arasındaki ilişkileri değerlendirebilme",
+"MAT.7.4.6.": "Günlük hayat durumlarında dikdörtgenler prizmaları ile modellenen cisimlerin yüzey alanı ve hacmine yönelik problem çözebilme",
+"MAT.7.4.7.": "Dikdörtgenin, paralelkenarın alanına ve çemberin uzunluğuna ilişkin deneyimlerini dairenin alan bağıntısına yansıtabilme",
+"MAT.7.4.8.": "Çemberde merkez açı ve gördüğü yay uzunluğu arasındaki ilişkiden yola çıkarak daire ve daire diliminin alanları arasındaki ilişkiye yönelik analojik akıl yürütebilme",
+"MAT.7.4.9.": "Eşkenar dörtgen ve yamuğun alan bağıntılarına dair çıkarım yapabilme",
+"MAT.7.4.10.": "Günlük hayat durumlarında daire, daire dilimi, eşkenar dörtgen ve yamuğun alanına ilişkin problem çözebilme",
+"MAT.7.5.1.": "Matematiksel araç ve teknolojiden yararlanarak üçgende kenarortayı, açıortayı ve yüksekliği çözümleyebilme",
+"MAT.7.5.2.": "Orta dikme inşasına yönelik deneyimlerini üçgende kenarortay inşasına yansıtabilme",
+"MAT.7.6.1.": "Kategorik veya nicel (sürekli) veri ile çalışabilme ve veriye dayalı karar verebilme",
+"MAT.7.6.2.": "Başkaları tarafından oluşturulan kategorik veya nicel (sürekli) veriye dayalı istatistiksel sonuç veya yorumları tartışabilme",
+"MAT.7.7.1.": "Bir olayın ve tümleyeninin olasılığına ilişkin tümevarımsal akıl yürütebilme",
+"MAT.7.7.2.": "Aynı deneye ait olayların eşit olasılıklı olma durumlarını değerlendirebilme",
+"MAT.7.7.3.": "Olayları ayrık olma ve ayrık olmama durumlarına göre sınıflandırabilme",
+"FB.5.1.1.": "Güneş’in yapısı ve dönme hareketi ile ilgili bilgi toplayabilme",
+"FB.5.1.2.": "Ay’ın özellikleri, dönme ve dolanma hareketleri ile ilgili bilimsel çıkarım yapabilme",
+"FB.5.1.3.": "Ay’ın evrelerini temsil eden bilimsel model oluşturabilme",
+"FB.5.1.4.": "Güneş, Dünya ve Ay’ın birbirlerine göre hareketlerini ve hacimsel büyüklüklerini temsil eden bilimsel model oluşturabilme",
+"FB.5.2.1.": "Kuvveti büyüklüğü ile operasyonel tanımlayabilme",
+"FB.5.2.2.": "Basit araç gereçle bilimsel bir dinamometre modeli oluşturabilme",
+"FB.5.2.3.": "Kütle ve ağırlık kavramlarını karşılaştırabilme",
+"FB.5.2.4.": "Sürtünme kuvvetinin çeşitli ortamlardaki etkilerine yönelik tümevarımsal akıl yürütebilme",
+"FB.5.3.1.": "Bitki ve hayvan hücrelerini temel kısımları ve özellikleri açısından karşılaştırabilme",
+"FB.5.3.2.": "Hücre-doku-organ-sistem-organizma kavramlarını yapılandırabilme",
+"FB.5.3.3.": "Destek ve hareket sistemine ait yapıları sınıflandırabilme",
+"FB.5.3.4.": "Destek ve hareket sisteminin sağlığı için yapılması gerekenler konusunda bilgi toplayabilme",
+"FB.5.4.1.": "Bir kaynaktan çıkan ışığın her yönde doğrusal bir yol izlediğini bilimsel olarak gözlemleyebilme",
+"FB.5.4.2.": "Maddeleri ışığı geçirme durumlarına göre sınıflandırabilme",
+"FB.5.4.3.": "Tam gölgeyi bilimsel olarak gözlemleyebilme",
+"FB.5.5.1.": "Maddeleri tanecikli, boşluklu ve hareketli yapısına göre sınıflandırabilme",
+"FB.5.5.2.": "Isı ve sıcaklık kavramlarını karşılaştırabilme",
+"FB.5.5.3.": "Sıcaklığı farklı olan sıvıların karıştırılması sonucu ısı alışverişi olduğuna yönelik bilimsel çıkarım yapabilme",
+"FB.5.5.4.": "Maddenin ısı etkisiyle hâl değiştirebileceğini bilimsel gözleme dayalı tahmin edebilme",
+"FB.5.5.5.": "Maddeleri ısı iletimi bakımından sınıflandırabilme",
+"FB.5.5.6.": "Isı yalıtımını gösteren bilimsel model oluşturabilme",
+"FB.5.6.1.": "Bir elektrik devresindeki elemanları sembollerinin olup olmamasına göre sınıflandırabilme",
+"FB.5.6.2.": "Şemasını çizdiği elektrik devresine uygun deney yapabilme",
+"FB.5.6.3.": "Bir elektrik devresindeki ampul parlaklığını etkileyen değişkenlerin neler olduğuna ilişkin hipotez oluşturabilme",
+"FB.5.7.1.": "Evsel atıklarda geri dönüştürülebilen ve dönüştürülemeyen maddeleri sınıflandırabilme",
+"FB.5.7.2.": "Kaynakların etkili kullanımı konusunda geri dönüşümün önemli olduğuna yönelik bilimsel çıkarım yapabilme",
+"FB.5.7.3.": "Yakın çevresinde atık yönetiminin uygulanabilirliğine ilişkin deneyimlerini yansıtabilme",
+"FB.6.1.1.": "Güneş sistemindeki gezegenleri niteliklerine göre sınıflandırabilme",
+"FB.6.1.2.": "Güneş sistemi ile ilgili bilimsel model oluşturabilme",
+"FB.6.1.3.": "Güneş ve Ay tutulması ile ilgili bilimsel çıkarım yapabilme",
+"FB.6.1.4.": "Güneş ve Ay tutulması ile ilgili bilimsel model oluşturabilme",
+"FB.6.2.1.": "Bir cisme etki eden aynı doğrultudaki kuvvetler arasındaki ilişkileri açıklayarak bileşke kuvveti yapılandırabilme",
+"FB.6.2.2.": "Dengelenmiş ve dengelenmemiş kuvvetlerin etkisi altındaki bir cismin hareketine yönelik deney yapabilme",
+"FB.6.2.3.": "Sürat ve hız kavramlarını karşılaştırabilme",
+"FB.6.3.1.": "Eşeyli ve eşeysiz üremeyi karşılaştırabilme",
+"FB.6.3.2.": "Bitkilerde üreme, büyüme ve gelişme hakkında bilimsel çıkarım yapabilme",
+"FB.6.3.3.": "Tohumun çimlenmesine etki eden faktörlere ilişkin hipotez oluşturabilme",
+"FB.6.3.4.": "Hayvanlarda üreme, büyüme ve gelişme hakkında bilimsel çıkarım yapabilme",
+"FB.6.3.5.": "İnsanda üremeyi sağlayan yapı ve organlar arasındaki ilişkileri çözümleyebilme",
+"FB.6.3.6.": "Sinir sisteminin görevlerini model üzerinde bilimsel olarak gözlemleyebilme",
+"FB.6.3.7.": "İç salgı bezlerinin vücut için önemini yapılandırabilme",
+"FB.6.3.8.": "Çocukluktan ergenliğe geçişte oluşan bedensel ve ruhsal değişimleri genelleyebilme",
+"FB.6.3.9.": "Denetleyici ve düzenleyici sistemlerin sağlığı için yapılması gerekenlerle ilgili bilgi toplayabilme",
+"FB.6.4.1.": "Işığın farklı yüzeylerdeki yansıma olaylarına ilişkin bilimsel çıkarım yapabilme",
+"FB.6.4.2.": "Işığın yansımasında gelen ışın, yansıyan ışın ve yüzeyin normali arasındaki ilişki ile ilgili kanıt kullanabilme",
+"FB.6.4.3.": "Günlük hayattaki ayna çeşitlerine ilişkin bilimsel çıkarım yapabilme",
+"FB.6.4.4.": "Işığın madde ile etkileşimi sonucunda soğurulabileceğini bilimsel olarak gözlemleyebilme",
+"FB.6.4.5.": "Beyaz ışığın tüm ışık renklerinin bileşiminden oluştuğuna ilişkin bilimsel çıkarım yapabilme",
+"FB.6.4.6.": "Cisimlerin siyah, beyaz ve renkli görünmesinin nedenini gözlem verileriyle açıklayabilme",
+"FB.6.4.7.": "Güneş enerjisinin günlük hayat ve teknolojideki yenilikçi uygulamalarına ilişkin eleştirel düşünebilme",
+"FB.6.5.1.": "Isı etkisiyle maddelerin genleşip büzüleceğine yönelik bilimsel gözleme dayalı tahmin edebilme",
+"FB.6.5.2.": "Maddelerin erime, donma ve kaynama noktasını gösteren deney yapabilme",
+"FB.6.5.3.": "Yoğunluğa ilişkin hesaplamalar yaparak bilimsel veriye dayalı tahmin edebilme",
+"FB.6.5.4.": "Deneyler sonucunda çeşitli maddelerin yoğunluklarına ilişkin tümdengelimsel akıl yürütebilme",
+"FB.6.5.5.": "Suyun katı ve sıvı hâllerine ait yoğunlukları karşılaştırarak bu durumun canlılar için önemi hakkında bilimsel çıkarımlar yapabilme",
+"FB.6.5.6.": "Yoğunluk ile ilgili bilimsel model oluşturabilme",
+"FB.6.6.1.": "Maddelerin elektriği iletme durumlarını gösteren deney yapabilme",
+"FB.6.6.2.": "Elektrik devresindeki ampulün parlaklığının bağlı olduğu değişkenleri belirlemeye yönelik deney yapabilme",
+"FB.6.6.3.": "Ayarlanabilir direncin ampulün parlaklığına etkilerine yönelik bilimsel çıkarım yapabilme",
+"FB.6.7.1.": "Biyoçeşitliliğin doğal yaşam için önemini sorgulayabilme",
+"FB.6.7.2.": "Biyoçeşitliliği tehdit eden faktörleri araştırma verilerine dayalı tahmin edebilme",
+"FB.6.7.3.": "Isınma amaçlı yakıt kullanımının insan ve çevre üzerine etkilerini tartışabilme",
+"FB.6.7.4.": "Yakın çevresindeki veya ülkemizdeki bir çevre problemini çözebilme",
+"FB.7.1.1.": "Uzay araştırmaları için geliştirilen teknolojileri karşılaştırabilme",
+"FB.7.1.2.": "Uzay gözlem araçları ile ilgili bilimsel model oluşturabilme",
+"FB.7.1.3.": "Uzay araştırmalarının yol açabileceği problemleri çözebilme",
+"FB.7.1.4.": "Yıldızların yaşamını açıklayarak yapılandırabilme",
+"FB.7.1.5.": "Yıldız, galaksi ve evren kavramlarını açıklayarak yapılandırabilme",
+"FB.7.2.1.": "Fiziksel anlamda yapılan işin bağlı olduğu faktörlere ilişkin bilimsel çıkarım yapabilme",
+"FB.7.2.2.": "Enerji çeşitlerinden kinetik ve potansiyel enerjiyi karşılaştırabilme",
+"FB.7.2.3.": "Enerji dönüşümünden hareketle enerjinin korunduğuna tümevarımsal akıl yürütebilme",
+"FB.7.3.1.": "Sindirim sistemini oluşturan yapı ve organların görevlerini model üzerinde gözlemleyebilme",
+"FB.7.3.2.": "Sindirim sisteminin sağlığı için yapılması gerekenler konusunda bilgi toplayabilme",
+"FB.7.3.3.": "Dolaşım sistemini oluşturan yapı ve organların görevlerini model üzerinde bilimsel olarak gözlemleyebilme",
+"FB.7.3.4.": "Kan bağışının toplumsal dayanışma açısından önemini tartışabilme",
+"FB.7.3.5.": "Dolaşım sisteminin sağlığı için yapılması gerekenler konusunda bilgi toplayabilme",
+"FB.7.3.6.": "Solunum sistemini oluşturan yapı ve organların görevlerini model üzerinde bilimsel olarak gözlemleyebilme",
+"FB.7.3.7.": "Solunum sisteminin sağlığı için yapılması gerekenler konusunda bilgi toplayabilme",
+"FB.7.3.8.": "Boşaltım sistemini oluşturan yapı ve organları model üzerinde bilimsel olarak gözlemleyebilme",
+"FB.7.3.9.": "Boşaltım sisteminin sağlığı için yapılması gerekenler konusunda bilgi toplayabilme",
+"FB.7.4.1.": "Ortam değiştiren ışığın izlediği yolu gözlemleyerek kırılma olayına yönelik bilimsel çıkarım yapabilme",
+"FB.7.4.2.": "Mercek çeşitlerine yönelik bilimsel çıkarım yapabilme",
+"FB.7.4.3.": "Merceklerin günlük hayatta kullanım alanlarını örneklerle sınıflandırabilme",
+"FB.7.5.1.": "Atomun yapısını ve yapısındaki temel parçacıkları çözümleyebilme",
+"FB.7.5.2.": "Geçmişten günümüze atom kavramı ile ilgili bilimsel bilgilerin değişebileceğini sorgulayabilme",
+"FB.7.5.3.": "Farklı moleküllere ait bilimsel model oluşturabilme",
+"FB.7.5.4.": "Saf maddeleri element ve bileşik olarak sınıflandırabilme",
+"FB.7.5.5.": "Periyodik tablodaki ilk 18 elementin isimlerini sembolleriyle yapılandırabilme",
+"FB.7.5.6.": "Periyodik tabloda grup ve periyotları karşılaştırabilme",
+"FB.7.5.7.": "Bileşiklerin isimlerini formülleriyle yapılandırabilme",
+"FB.7.5.8.": "Karışımları homojen ve heterojen olarak sınıflandırabilme",
+"FB.7.5.9.": "Çözünme hızına etki eden faktörler ile ilgili hipotez oluşturabilme",
+"FB.7.5.10.": "Karışımları ayırmak için çeşitli deney yapabilme",
+"FB.7.6.1.": "Elektriklenme ile ilgili bilgi toplayabilme",
+"FB.7.6.2.": "Elektriklenme çeşitlerini belirlemeye yönelik deney yapabilme",
+"FB.7.6.3.": "Cisimlerin elektrik yüklerini sınıflandırabilme",
+"FB.7.7.1.": "Besin zincirindeki canlılar arasındaki ilişkileri yapılandırabilme",
+"FB.7.7.2.": "Kaynakların tasarruflu kullanımının önemini sorgulayabilme"
+};
+
 var PDF_DERS = ['turkce','sosyal','din','ingilizce','matematik','fen'];
 var PDF_DERS_AD = ['Türkçe','İnkılap Tarihi','Din Kültürü','İngilizce','Matematik','Fen'];
-var PDF_SORU = [20,10,10,10,20,20];   // 8. sınıf (LGS) soru sayıları
+var PDF_LGS_SORU = [20,10,10,10,20,20];   // 8. sınıf (LGS) soru sayıları
+var PDF_SORU = PDF_LGS_SORU.slice();      // okunan dosyanın soru sayıları (5-7. sınıfta karneden alınır)
+var PDF_SINIF = '8';
 var PDF_SONUC = null;
 
 // Puanı ya da sırası olmayan sonuçlar 0 kaydedilir; gösterimde "—", hesaplarda yok sayılır
@@ -6259,16 +6829,21 @@ function pdfListeOku(p, tur, hata){
       var s = p.it.find(function(o){ return o.x < 25 && Math.abs(o.y - y) < 3 && /^\d+$/.test(o.s); });
       sira = m[1] ? +m[1] : s ? +s.s : 0;
     } else {
+      // uzun numarada sıra, numara ve ad tek parça gelebiliyor
+      var bitisik = i.x < 36 && y < bas[0].y && i.s.match(/^(\d+)\s+(\d+)\s+(\D.*)$/);
+      if (bitisik){ sira = +bitisik[1]; no = bitisik[2]; ad = bitisik[3]; }
+      else {
       if (!(i.x < 36 && /^\d+$/.test(i.s))) return;
       var n = p.it.find(function(o){ return o.x >= 37 && o.x < 58 && Math.abs(o.y - y) < 3 && /^\d+$/.test(o.s); });
       if (!n || y > bas[0].y) return;
       sira = +i.s; no = n.s;
       ad = p.it.filter(function(o){ return o.x >= 58 && o.x < 140 && Math.abs(o.y - y) < 3; }).sort(function(a,b){ return a.x - b.x; })
             .map(function(o){ return o.s; }).join(' ');
+      }
     }
     var satirK = w.filter(function(k){ return Math.abs(k.y - y) < 3; });
     var sinifYazi = satirK.map(function(k){ return k.s; }).join(' ').match(/(?<!\d)(\d)(?:\s?\/\s?|-)([A-ZÇĞİÖŞÜ]{1,2})(?=\s|$)/);
-    ad = ad.replace(/\s*\d\s?-\s?[A-ZÇĞİÖŞÜ]{1,2}$/, '').trim();
+    ad = ad.replace(/\s*\d\s?-\s?[A-ZÇĞİÖŞÜ]{1,2}(\s+\d+)?$/, '').trim();
 
     var deger = bas.map(function(h){
       var en = null;
@@ -6308,7 +6883,7 @@ function pdfSatirKontrol(o){
   }
   var t = function(a){ return a.slice(0,6).reduce(function(x,y){ return x + y; }, 0); };
   if (t(o.d) !== o.d[6] || t(o.y) !== o.y[6] || Math.abs(t(o.n) - o.n[6]) > 0.05) sorun.push('toplam tutmuyor');
-  if (!o.puansiz && !(o.puan > 90 && o.puan <= 500.01)) sorun.push('puan okunamadı');
+  if (!o.puansiz && !(o.puan > 90 && o.puan <= 500.01) && (o.d[6] || o.y[6] || o.puan)) sorun.push('puan okunamadı');
   if (!o.sinif || !o.ad) sorun.push('ad ya da sınıf okunamadı');
   return sorun;
 }
@@ -6333,7 +6908,7 @@ function pdfKarneAna(p, tur){
     o.ad = p.it.filter(function(i){ return Math.abs(i.x - kim.x) < 3 && i.y > kim.y + 5 && i.y < kim.y + 18; }).map(function(i){ return i.s; }).join(' ');
     var adlar = ['TÜRKÇE','İNKILAP TARİHİ','DİN KÜLTÜRÜ','İNGİLİZCE','MATEMATİK','FEN BİLİMLERİ'];
     for (var j = 0; j < 6; j++){
-      var bas = p.it.find(function(i){ return i.s === adlar[j] && i.y > 150; });
+      var bas = p.it.find(function(i){ return (i.s === adlar[j] || (j === 1 && i.s === 'SOSYAL BİLGİLER')) && i.y > 150; });
       if (!bas) return null;
       var sol = bas.x < 300, x0 = sol ? 30 : 305, x1 = sol ? 300 : 580;
       var et = p.it.filter(function(i){ return i.s === 'Soru Sayısı' && i.x >= x0 && i.x < x1 && i.y > bas.y; })
@@ -6343,7 +6918,8 @@ function pdfKarneAna(p, tur){
       soru.push(pdfSayi(v[0].s)); o.d.push(pdfSayi(v[1].s)); o.y.push(pdfSayi(v[2].s)); o.n.push(pdfSayi(v[4].s));
       if (pdfSayi(v[1].s) + pdfSayi(v[2].s) + pdfSayi(v[3].s) !== pdfSayi(v[0].s)) return null;
     }
-    var toplam = w.find(function(k){ return k.s === '90' && k.y > 640 && k.y < 670; });
+    var toplamSoru = String(soru.reduce(function(a,b){ return a + b; }, 0));
+    var toplam = w.find(function(k){ return k.s === toplamSoru && k.y > 640 && k.y < 670; });
     var t = toplam ? sayilar(toplam.y, 0, 340) : [];
     if (t.length !== 3) return null;
     o.d.push(pdfSayi(t[1].s)); o.y.push(pdfSayi(t[2].s));
@@ -6368,7 +6944,7 @@ function pdfKarneAna(p, tur){
     var dersler = ['Türkçe','Tarih','Din K.ve A.B.','İngilizce','Matematik','Fen','Toplam:'];
     var satirlar = [];
     for (var d = 0; d < 7; d++){
-      var ad = p.it.find(function(i){ return i.x < 80 && i.y > 450 && i.s === dersler[d]; });
+      var ad = p.it.find(function(i){ return i.x < 80 && i.y > 450 && (i.s === dersler[d] || (d === 1 && i.s === 'SOSYAL BİLGİLER')); });
       var r = ad ? sayilar(ad.y, 95, 195) : [];
       if (ad && r.length !== 4) return null;
       satirlar.push(ad ? r.map(function(k){ return pdfSayi(k.s); }) : null);
@@ -6382,7 +6958,7 @@ function pdfKarneAna(p, tur){
     if (eksik.length > 1 && (kalanD || kalanY)) return null;
     eksik.forEach(function(j){
       var dg = eksik.length === 1 ? kalanD : 0, yn = eksik.length === 1 ? kalanY : 0;
-      satirlar[j] = [PDF_SORU[j], dg, yn, Math.round((dg - yn / 3) * 100) / 100];
+      satirlar[j] = [0, dg, yn, Math.round((dg - yn / 3) * 100) / 100];   // 0: soru sayısı basılmamış
     });
     satirlar.forEach(function(r, j){ if (j < 6) soru.push(r[0]); o.d.push(r[1]); o.y.push(r[2]); o.n.push(r[3]); });
     var lgs = p.it.find(function(i){ return i.s === 'LGS' && i.x < 60 && i.y > 620; });
@@ -6399,7 +6975,8 @@ function pdfKarneAna(p, tur){
       o.snf = sira('Snf'); o.kurum = sira('Kurum'); o.genel = sira('Genel');
     }
   }
-  if (!o.ad || soru.join() !== PDF_SORU.join()) return null;
+  if (!o.ad) return null;
+  o.soru = soru;
   return o;
 }
 
@@ -6413,7 +6990,7 @@ function pdfKarneA2(p, karne, hata){
       return { y: i.y, k: dersler.findIndex(function(d){ return i.s.indexOf(d) === 0 && /\([A-D]\)$/.test(i.s); }) };
     }).filter(function(o){ return o.k >= 0; }).sort(function(a,c){ return a.y - c.y; });
     col.forEach(function(c){
-      var m = c.s.match(/^(İTA|T|M|F|D|E)\.8(\.\d+)+\./);
+      var m = c.s.match(/^(İTA|DKAB|MAT|SB|FB|T|M|F|D|E)(\.[DOKY])?\.[5-8](\.\d+)+\./);
       if (!m) return;
       var ust = bas.find(function(o){ return o.y > c.y; });
       var k = ust ? ust.k : devam;
@@ -6429,25 +7006,52 @@ function pdfKarneA2(p, karne, hata){
 // 2. yayınevi: kazanım başına soru / doğru / yanlış (kod yok)
 function pdfKarneB(p, karne, hata){
   var basAd = ['Türkçe','Tarih','Din K.ve A.B.','İngilizce','Matematik','Fen'];
+  var digerAd = { 'SOSYAL BİLGİLER': 1 };
   var no = p.it.find(function(i){ return i.x > 195 && i.x < 240 && /^\d+$/.test(i.s); });
   if (!no){ hata.push(p.ad + ' s.' + p.no + ': öğrenci numarası okunamadı'); return; }
   karne.no = no.s;
   karne.ad = p.it.filter(function(i){ return i.x < 190 && Math.abs(i.y - no.y) < 4; }).map(function(i){ return i.s; }).join(' ');
   var k = -1;
   p.it.filter(function(i){ return i.x > 300 && i.x < 316; }).sort(function(a,b){ return b.y - a.y; }).forEach(function(t){
-    var j = basAd.indexOf(t.s);
+    var j = t.s in digerAd ? digerAd[t.s] : basAd.indexOf(t.s);
     if (j >= 0){ k = j; return; }
     if (k < 0) return;
     var v = pdfKelimeler(p.it.filter(function(i){ return Math.abs(i.y - t.y) < 1.5 && i.x > 530; }))
               .sort(function(a,b){ return a.cx - b.cx; }).map(function(o){ return +o.s; });
+    var ad = t.s;
+    // Uzun kazanım adında soru sayısı adın sonuna yapışık gelebiliyor
+    var yapisik = ad.match(/^(.*\D)\s+(\d{1,2})$/);
+    if (yapisik && !p.it.some(function(i){ return Math.abs(i.y - t.y) < 1.5 && i.x > 530 && i.x < 546; })){ ad = yapisik[1]; v.unshift(+yapisik[2]); }
     if (v.length < 3) return;
-    karne.kaz.push({ k: k, kod: '', ad: t.s, s: v[0], d: v[1], y: v[2] });
+    karne.kaz.push({ k: k, kod: '', ad: ad, s: v[0], d: v[1], y: v[2] });
   });
 }
 
 // Kazanımı MEB listesine bağlar; bulunamazsa yayınevinin yazdığı ad kalır
-var PDF_MEB_AD = null;
+var PDF_MEB_AD = null, PDF_MEB_AD_57 = null;
+// 5-7. sınıf: aynı sınıfın aynı dersindeki resmi öğrenme çıktısına koddan ya da addan bağlar
+function pdfKazanimEsle57(k){
+  var onek = ['T.','SB.','DKAB.',null,'MAT.','FB.'][k.k];
+  var kod = '';
+  if (onek){
+    if (!PDF_MEB_AD_57){
+      PDF_MEB_AD_57 = {};
+      Object.keys(MEB_KAZANIM_57).forEach(function(c){
+        var a = c.split('.')[0] + '.' + c.match(/\d/)[0] + '|' + pdfSade(MEB_KAZANIM_57[c]);
+        if (!PDF_MEB_AD_57[a]) PDF_MEB_AD_57[a] = c;
+      });
+    }
+    var aranan = onek + PDF_SINIF + '|' + pdfSade(k.ad);
+    kod = MEB_KAZANIM_57[k.kod] ? k.kod : (PDF_MEB_AD_57[aranan] || '');
+    if (!kod && pdfSade(k.ad).length > 40){   // uzun adlar PDF'te sonu kesik olabiliyor
+      var es = Object.keys(PDF_MEB_AD_57).filter(function(a){ return a.indexOf(aranan) === 0; });
+      if (es.length === 1) kod = PDF_MEB_AD_57[es[0]];
+    }
+  }
+  return { d: PDF_DERS[k.k], k: kod || null, a: kod ? MEB_KAZANIM_57[kod] : k.ad };
+}
 function pdfKazanimEsle(k){
+  if (PDF_SINIF !== '8') return pdfKazanimEsle57(k);
   var onek = ['T.','İTA.','D.',null,'M.','F.'][k.k];
   var kod = k.kod;
   if (kod && !MEB_KAZANIM[kod] && kod.indexOf('T.') === 0){
@@ -6475,7 +7079,7 @@ async function pdfCozumle(dosyalar){
   var sayfalar = [];
   for (var i = 0; i < dosyalar.length; i++) sayfalar = sayfalar.concat(await pdfSayfalari(dosyalar[i]));
 
-  var hata = [], uyari = [], ogrenciler = [], karneler = [], adlar = {}, acikKarne = null, listeVar = false;
+  var hata = [], uyari = [], ogrenciler = [], karneler = [], adlar = {}, acikKarne = null, listeVar = false, tekrarlar = [];
   sayfalar.forEach(function(p){
     var tur = pdfSayfaTuru(p);
     if (!tur){ hata.push(p.ad + ' s.' + p.no + ': sayfa düzeni tanınmadı'); return; }
@@ -6490,6 +7094,7 @@ async function pdfCozumle(dosyalar){
         if (!es){ ogrenciler.push(o); return; }
         if (es.d.join() !== o.d.join() || es.y.join() !== o.y.join() || es.puan !== o.puan)
           hata.push(o.no + ' ' + o.ad + ': listelerde farklı sonuç yazıyor');
+        else if (Math.abs(es.sira - o.sira) === 1) tekrarlar.push({ sira: o.sira, o: es });   // aynı satır art arda iki kez basılmış
         if (!es.snf && o.snf) es.snf = o.snf;
       });
     } else if (tur === 'karneA1'){
@@ -6510,6 +7115,47 @@ async function pdfCozumle(dosyalar){
     }
   });
 
+  // Birebir aynı karne iki kez basılmışsa biri yeter
+  var gorulen = {}, ciftKarne = [];
+  karneler = karneler.filter(function(k){
+    if (!k.no) return true;
+    var a = JSON.stringify([k.no, pdfSade(k.ad || (k.ana && k.ana.ad)), k.kaz, k.ana && [k.ana.d, k.ana.y, k.ana.puan]]);
+    if (gorulen[a]){ ciftKarne.push(k.no + ' ' + (k.ad || (k.ana && k.ana.ad) || '')); return false; }
+    return (gorulen[a] = true);
+  });
+  // Sıra numarasında boşluk bırakan satır, art arda iki kez basılmış öğrenciden mi geliyor?
+  var varSira = {}, dolgu = [];
+  ogrenciler.forEach(function(o){ varSira[o.sira] = true; });
+  tekrarlar.forEach(function(t){ if (!varSira[t.sira]){ varSira[t.sira] = true; dolgu.push(t); } });
+  var cift = dolgu.map(function(t){ return t.o.no + ' ' + t.o.ad; });
+  ciftKarne.forEach(function(x){ if (!cift.some(function(c){ return c === x; })) cift.push(x); });
+  if (cift.length) uyari.push('PDF\'te iki kez basılmış öğrenci (bir kez yüklenecek): ' + cift.join(', '));
+
+  // Sınıf düzeyi ve ders başına soru sayısı
+  var enCok = function(dizi){
+    var say = {}, en = null;
+    dizi.forEach(function(v){ say[v] = (say[v] || 0) + 1; if (en === null || say[v] > say[en]) en = v; });
+    return en;
+  };
+  PDF_SINIF = enCok((listeVar ? ogrenciler : karneler.map(function(k){ return k.ana; }).filter(Boolean))
+    .map(function(o){ return o.sinif; }).filter(Boolean)) || '8';
+  PDF_DERS_AD[1] = PDF_SINIF === '8' ? 'İnkılap Tarihi' : 'Sosyal Bilgiler';
+  PDF_SORU = PDF_LGS_SORU.map(function(lgs, j){
+    if (PDF_SINIF === '8') return lgs;
+    var v = enCok(karneler.map(function(k){ return k.ana && k.ana.sinif === PDF_SINIF ? k.ana.soru[j] : 0; }).filter(Boolean));
+    return v === null ? lgs : +v;   // karne yoksa yalnız üst sınır olarak kullanılır
+  });
+  karneler.forEach(function(k){
+    if (k.ana && k.ana.soru.some(function(s, j){ return s && s !== PDF_SORU[j]; })) k.ana = null;
+  });
+
+  // Adı yazılmamış, hiç işaretlenmemiş boş karne öğrenciye ait değildir
+  var bos = karneler.filter(function(k){ return !k.ana && k.ad === '' && k.kaz.length && k.kaz.every(function(x){ return !x.d && !x.y; }); });
+  if (bos.length){
+    karneler = karneler.filter(function(k){ return bos.indexOf(k) < 0; });
+    uyari.push('Adsız ve hiç işaretlenmemiş ' + bos.length + ' boş karne atlandı.');
+  }
+
   // Liste seçilmediyse sonuçlar karnelerden okunur
   if (!listeVar){
     karneler.forEach(function(k){
@@ -6523,17 +7169,25 @@ async function pdfCozumle(dosyalar){
   }
   if (!ogrenciler.length) hata.push('Dosyada okunabilen öğrenci sonucu bulunamadı.');
   if (Object.keys(adlar).length > 1) hata.push('Dosyalarda farklı sınav adları var: ' + Object.values(adlar).join(' / '));
-  if (ogrenciler.some(function(o){ return o.sinif && o.sinif !== '8'; })) hata.push('PDF\'ten yükleme şimdilik yalnızca 8. sınıf için hazır.');
+  if (!/^[5-8]$/.test(PDF_SINIF)) hata.push('PDF\'ten yükleme 5-8. sınıflar için hazır.');
+  if (ogrenciler.some(function(o){ return o.sinif && o.sinif !== PDF_SINIF; })) hata.push('Dosyada birden fazla sınıf düzeyi var; her sınıfı ayrı yükleyin.');
 
   ogrenciler.forEach(function(o){
     var s = pdfSatirKontrol(o);
     if (s.length) hata.push(o.no + ' ' + o.ad + ': ' + s.join(', '));
   });
   // Liste sıra numaraları eksiksiz mi? (atlanan satır olmasın)
-  var siralar = ogrenciler.map(function(o){ return o.sira; }).sort(function(a,b){ return a - b; });
+  var siralar = ogrenciler.map(function(o){ return o.sira; }).concat(dolgu.map(function(t){ return t.sira; })).sort(function(a,b){ return a - b; });
   if (listeVar && siralar.some(function(s, i){ return s !== i + 1; })) hata.push('Listede atlanan ya da iki kez okunan satır var.');
   if (!listeVar && ogrenciler.length){
     uyari.push('Liste seçilmedi: sonuçlar ' + ogrenciler.length + ' karneden okundu. Eksik karne varsa fark edilemez; öğrenci sayısını kontrol edin.');
+  }
+  // Hiç doğrusu, yanlışı ve puanı olmayan öğrenci sınava girmemiştir
+  var girmeyen = ogrenciler.filter(function(o){ return !o.d[6] && !o.y[6] && !o.puan; });
+  if (girmeyen.length){
+    ogrenciler = ogrenciler.filter(function(o){ return girmeyen.indexOf(o) < 0; });
+    karneler = karneler.filter(function(k){ return !girmeyen.some(function(o){ return o.no === k.no && pdfSade(o.ad) === pdfSade(k.ad || (k.ana && k.ana.ad)); }); });
+    uyari.push('Sınava girmemiş görünen ' + girmeyen.length + ' öğrenci yüklenmeyecek: ' + girmeyen.map(function(o){ return o.no + ' ' + o.ad; }).join(', '));
   }
   // Listede olmayan sınıf / okul sırası puana, puan yoksa toplam nete göre hesaplanır
   var deger = function(a){ return a.puan || (a.d[6] * 3 - a.y[6]); };
@@ -6605,7 +7259,7 @@ async function pdfCozumle(dosyalar){
     if (karnesiz.length) uyari.push(karnesiz.length + ' öğrencinin karnesi yok: ' + karnesiz.slice(0,5).map(function(o){ return o.no + ' ' + o.ad; }).join(', '));
   }
   if (!listeVar) ogrenciler.sort(function(a,b){ return (b.puan || b.n[6]) - (a.puan || a.n[6]); });
-  return { ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari, atlanan: atlanan,
+  return { sinif: PDF_SINIF, ogrenciler: ogrenciler, kazanimlar: kazanimlar, karneSayisi: karneler.length, hata: hata, uyari: uyari, atlanan: atlanan,
            sinavAdi: Object.values(adlar)[0] || '' };
 }
 
@@ -6667,7 +7321,7 @@ function pdfOnayla(){
     if (!ad || !tarih){ alert('Deneme adı ve tarihini girin.'); return; }
     db._did = (db._did || 0) + 1;
     dId = db._did;
-    db.denemeler.push({ id: dId, deneme_adi: ad, tarih: tarih, siniflar: [8] });
+    db.denemeler.push({ id: dId, deneme_adi: ad, tarih: tarih, siniflar: [+r.sinif] });
   } else {
     dId = +hedef;
     var eski = db.sonuclar.filter(function(s){ return s.deneme_id === dId; }).length;
