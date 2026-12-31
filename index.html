@@ -3180,6 +3180,7 @@ function tyDenemeKaydet(){
   vtKaydet(db);
   mKapat('modal-deneme-duzenle');
   tyListeYukle();
+  denemeleriYukle();   // Denemeler ekranından açıldıysa liste de yenilensin
 }
 
 function tyDenemeSilId(id){
@@ -5830,7 +5831,8 @@ function dnCiz(){
       } else {
         islem = '<button class="btn btn-o btn-sm" onclick="dnSonuclar(' + d.id + ')"><i class="fas fa-eye"></i> Sonuçlar</button>' +
                 '<button class="btn btn-mavi btn-sm" onclick="denemeYazdirId(' + d.id + ')"><i class="fas fa-print"></i> Yazdır</button>' +
-                (yetkili && !db.salt_okunur ? '<button class="btn btn-d btn-sm" onclick="denemeSilId(' + d.id + ')" title="Denemeyi sil"><i class="fas fa-trash"></i></button>' : '');
+                (yetkili && !db.salt_okunur ? '<button class="btn btn-o btn-sm" onclick="tyDuzenleAc(' + d.id + ')"><i class="fas fa-pen"></i> Düzenle</button>' +
+                  '<button class="btn btn-d btn-sm" onclick="denemeSilId(' + d.id + ')" title="Denemeyi sil"><i class="fas fa-trash"></i></button>' : '');
       }
       var surukle = DN_TASLAK ? ' draggable="true" ondragstart="DN_SURUKLENEN=' + d.id + ';event.dataTransfer.setData(\'text\',\'\')" ondragover="event.preventDefault()" ondrop="event.preventDefault();dnTasi(DN_SURUKLENEN,' + d.id + ')"' : '';
       return '<div class="dn-sat"' + surukle + '>' +
