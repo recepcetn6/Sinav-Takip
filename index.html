@@ -8483,6 +8483,18 @@ function eokulNoTasi(db, eski, yeni){
   if (db.ogrenci_fotolari && db.ogrenci_fotolari[eski]){ db.ogrenci_fotolari[yeni] = db.ogrenci_fotolari[eski]; delete db.ogrenci_fotolari[eski]; }
 }
 
+// Aynı ad listede tek bir başka numarada geçiyorsa o numara (numarası değişmiş öğrenci)
+function eokulYeniNo(liste, ad, no){
+  var x = pdfSade(ad || ''), l = x ? liste.filter(function(o){ return o.no !== no && pdfSade(o.ad) === x; }) : [];
+  return l.length === 1 ? l[0].no : null;
+}
+// İki numarada aynı denemeye ait sonuç varsa kendiliğinden aktarılmaz
+function eokulSonucCakisir(db, a, b){
+  var d = {};
+  db.sonuclar.forEach(function(s){ if (s.ogrenci_no === b) d[s.deneme_id] = true; });
+  return db.sonuclar.some(function(s){ return s.ogrenci_no === a && d[s.deneme_id]; });
+}
+
 async function eokulIncele(){
   if (!yetkiliMi()) return yetkisizUyari();
   var kap = document.getElementById('eokul-onizleme');
@@ -8511,16 +8523,20 @@ async function eokulIncele(){
     f.degisen.length + '</strong> güncellenecek · <strong>' + f.ayni + '</strong> aynı · <strong>' + f.donen.length + '</strong> geri dönen · <strong>' + f.giden.length + '</strong> listede yok</div>';
   if (f.farkliAd.length) html += '<div class="alert a-k" style="margin-top:8px">' + f.farkliAd.length + ' numarada ad farklı. Her biri için seçin:</div>' +
     f.farkliAd.map(function(d, i){
-      return '<div style="' + satirStil + '"><span>' + htmlKacis(d.o.no + ': ' + (d.eski.ad || '—') + ' → ' + d.o.ad) + '</span>' +
+      var yn = eokulYeniNo(r.ogrenciler, d.eski.ad, d.eski.no);
+      return '<div style="' + satirStil + '"><span>' + htmlKacis(d.o.no + ': ' + (d.eski.ad || '—') + ' → ' + d.o.ad) + ' · eskisinin ' + sonucSay(d.eski.no) + '</span>' +
         '<select class="eokul-ad" data-i="' + i + '" style="font-size:11.5px;padding:4px 8px;background:var(--input-bg);border:1px solid var(--card-border);border-radius:6px;color:var(--text)">' +
-        '<option value="">— Seçin —</option><option value="ayni">Aynı kişi (ad düzeltmesi)</option><option value="yeni">Yeni öğrenci (eskisi ayrıldı)</option></select></div>';
+        '<option value="">— Seçin —</option>' +
+        (yn ? '<option value="tasi" selected>' + htmlKacis(d.eski.ad) + ' artık ' + htmlKacis(yn) + ' numara (sonuçları aktar)</option>' : '') +
+        '<option value="ayni">Aynı kişi (ad düzeltmesi)</option><option value="yeni">Yeni öğrenci (eskisi ayrıldı)</option></select></div>';
     }).join('');
-  if (f.giden.length) html += '<div style="margin-top:10px;font-size:12px"><strong>Listede olmayanlar:</strong> işaretli olanlar "Ayrıldı" olur (giriş yapamaz, sonuçları saklanır).</div>' +
+  if (f.giden.length) html += '<div style="margin-top:10px;font-size:12px"><strong>Listede olmayanlar:</strong> "Ayrıldı" olanlar giriş yapamaz, sonuçları saklanır.</div>' +
     f.giden.map(function(a, i){
-      var ayniAd = r.ogrenciler.find(function(o){ return o.no !== a.no && pdfSade(o.ad) === pdfSade(a.ad || ''); });
-      return '<label style="' + satirStil + '"><input type="checkbox" class="eokul-giden" data-i="' + i + '"' + (ayniAd ? '' : ' checked') + ' style="width:auto"> <span>' +
-        htmlKacis(a.no + ' ' + (a.ad || '') + ' ' + a.sinif + '/' + a.sube) + ' · ' + sonucSay(a.no) +
-        (ayniAd ? ' · <strong>dikkat: listede aynı adla ' + htmlKacis(ayniAd.no) + ' numarası var</strong>' : '') + '</span></label>';
+      var yn = eokulYeniNo(r.ogrenciler, a.ad, a.no);
+      return '<div style="' + satirStil + '"><span>' + htmlKacis(a.no + ' ' + (a.ad || '') + ' ' + a.sinif + '/' + a.sube) + ' · ' + sonucSay(a.no) + '</span>' +
+        '<select class="eokul-giden" data-i="' + i + '" style="font-size:11.5px;padding:4px 8px;background:var(--input-bg);border:1px solid var(--card-border);border-radius:6px;color:var(--text)">' +
+        (yn ? '<option value="tasi">Numarası ' + htmlKacis(yn) + ' oldu (sonuçları aktar)</option>' : '') +
+        '<option value="ayril">Ayrıldı</option><option value="">Dokunma</option></select></div>';
     }).join('');
   if (f.eksikSube.length) html += '<div class="alert a-m" style="margin-top:8px">Şu şubeler PDF\'te hiç yok, öğrencilerine dokunulmayacak: ' + htmlKacis(f.eksikSube.join(', ')) + '</div>';
   html += liste('Güncellenecekler', f.degisen.map(function(d){
@@ -8543,14 +8559,40 @@ async function eokulOnayla(){
   var secimler = Array.from(document.querySelectorAll('.eokul-ad'));
   if (secimler.length !== f.farkliAd.length){ alert('Liste değişmiş. PDF\'i yeniden inceleyin.'); return; }
   if (secimler.some(function(s){ return !s.value; })){ alert('Adı farklı olan her numara için "aynı kişi" ya da "yeni öğrenci" seçin.'); return; }
-  var giden = Array.from(document.querySelectorAll('.eokul-giden:checked')).map(function(c){ return f.giden[+c.dataset.i]; });
-  var degisecekAd = secimler.filter(function(s){ return s.value === 'yeni'; }).map(function(s){ return f.farkliAd[+s.dataset.i].eski; });
-  var ayrilacak = giden.concat(degisecekAd);
-  if (ayrilacak.length && !confirm(ayrilacak.length + ' öğrenci "Ayrıldı" olarak işaretlenecek:\n\n' +
-      ayrilacak.slice(0,12).map(function(a){ return a.no + ' ' + (a.ad || ''); }).join('\n') + (ayrilacak.length > 12 ? '\n...' : '') +
-      '\n\nSonuçları saklanır. Devam edilsin mi?')) return;
+  var ayrilacak = [], tasinacak = [];
+  var tasi = function(eski){ tasinacak.push({ eski: eski, yeni: eokulYeniNo(EOKUL_SONUC.ogrenciler, eski.ad, eski.no) }); };
+  Array.from(document.querySelectorAll('.eokul-giden')).forEach(function(c){
+    var a = f.giden[+c.dataset.i];
+    if (c.value === 'ayril') ayrilacak.push(a); else if (c.value === 'tasi') tasi(a);
+  });
+  secimler.forEach(function(c){
+    var a = f.farkliAd[+c.dataset.i].eski;
+    if (c.value === 'yeni') ayrilacak.push(a); else if (c.value === 'tasi') tasi(a);
+  });
+  // Hedef numara boşalmıyorsa ya da aynı denemede iki sonuç varsa hiçbir şey yapılmadan durulur
+  var bosalan = {}; ayrilacak.concat(tasinacak.map(function(t){ return t.eski; })).forEach(function(a){ bosalan[a.no] = true; });
+  var kisiler = eokulKisiler(db);
+  var engel = tasinacak.filter(function(t){
+    var h = kisiler[t.yeni];
+    return h && !bosalan[t.yeni] && (!eokulAyniKisi(h.ad, t.eski.ad) || eokulSonucCakisir(db, t.eski.no, t.yeni));
+  });
+  if (engel.length){
+    alert('Şu aktarımlar yapılamıyor (yeni numarada başka kayıt ya da aynı denemede ikinci bir sonuç var):\n\n' +
+      engel.map(function(t){ return t.eski.no + ' → ' + t.yeni + ' ' + t.eski.ad; }).join('\n') + '\n\nBunlar için "Dokunma" seçip sonra Birleştir düğmesini kullanın.');
+    return;
+  }
+  if ((ayrilacak.length || tasinacak.length) && !confirm(
+      (tasinacak.length ? tasinacak.length + ' öğrencinin numarası değişecek:\n' + tasinacak.map(function(t){ return t.eski.no + ' → ' + t.yeni + ' ' + t.eski.ad; }).join('\n') + '\n\n' : '') +
+      (ayrilacak.length ? ayrilacak.length + ' öğrenci "Ayrıldı" olacak (sonuçları saklanır):\n' + ayrilacak.slice(0,12).map(function(a){ return a.no + ' ' + (a.ad || ''); }).join('\n') + (ayrilacak.length > 12 ? '\n...' : '') + '\n\n' : '') +
+      'Devam edilsin mi?')) return;
 
+  // Önce taşınacaklar geçici numaraya alınır: numaralar birbirine devredilmiş olabilir
+  tasinacak.forEach(function(t){
+    eokulNoTasi(db, t.eski.no, t.eski.no + '-T');
+    db.kullanicilar = db.kullanicilar.filter(function(u){ return !(u.rol === 'ogrenci' && u.ogrenci_no === t.eski.no); });
+  });
   ayrilacak.forEach(function(a){ eokulAyir(db, a.no); });
+  tasinacak.forEach(function(t){ eokulNoTasi(db, t.eski.no + '-T', t.yeni); });
   f.donen.forEach(function(d){ eokulNoTasi(db, d.eski.no, d.o.no); });
   // Ekleme ve güncelleme: ayrılanlar taşındıktan sonra yeniden karşılaştırılır
   var ayniSecilen = {};
@@ -8583,7 +8625,7 @@ async function eokulOnayla(){
   var kayitli = _anlik[okulId] && db.kullanicilar.every(function(u){ return _anlik[okulId].kullanicilar.has(u.id); });
   if (!kayitli){ kap.innerHTML = '<div class="alert a-k">Kayıt tamamlanamadı. Sayfayı yenileyip PDF\'i yeniden yükleyin; kaydedilenler tekrar eklenmez.</div>'; return; }
   kap.innerHTML = '<div class="alert a-y"><i class="fas fa-check-circle"></i> <strong>' + eklenen +
-    '</strong> öğrenci eklendi, <strong>' + guncellenen + '</strong> güncellendi, <strong>' + ayrilacak.length + '</strong> ayrıldı olarak işaretlendi.</div>';
+    '</strong> öğrenci eklendi, <strong>' + guncellenen + '</strong> güncellendi, <strong>' + tasinacak.length + '</strong> numara değişikliği, <strong>' + ayrilacak.length + '</strong> ayrıldı.</div>';
   // Sınıf/şube filtreleri yeni listeye göre yeniden dolsun
   ['ogr-sinif-fil','ogr-sube-fil'].forEach(function(id){ var el = document.getElementById(id); el.innerHTML = '<option value=""></option>'; });
   ogrencileriYukle();
@@ -8600,9 +8642,25 @@ function ayrilanListesiYaz(){
       var n = db.sonuclar.filter(function(s){ return s.ogrenci_no === o.ogrenci_no; }).length;
       return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--card-border)"><span>' +
         htmlKacis(o.ogrenci_no.replace(/-A\d+$/, '') + ' ' + (o.ogrenci_adi || '') + ' ' + o.sinif + '/' + o.sube) + ' · ' + n + ' sonuç</span>' +
-        '<button class="btn btn-o btn-sm" onclick="ogrSil(\'' + htmlKacis(o.ogrenci_no) + '\')">Kalıcı sil</button></div>';
+        '<span style="white-space:nowrap">' + (function(){
+          var yn = eokulYeniNo(db.kullanicilar.filter(function(u){ return u.rol === 'ogrenci'; }).map(function(u){ return { no: u.ogrenci_no, ad: u.ogrenci_adi }; }), o.ogrenci_adi, o.ogrenci_no);
+          return yn ? '<button class="btn btn-s btn-sm" onclick="ayrilanAktar(\'' + htmlKacis(o.ogrenci_no) + '\',\'' + htmlKacis(yn) + '\')">' + htmlKacis(yn) + ' numaraya aktar</button> ' : '';
+        })() + '<button class="btn btn-o btn-sm" onclick="ogrSil(\'' + htmlKacis(o.ogrenci_no) + '\')">Kalıcı sil</button></span></div>';
     }).join('') +
     '<button class="btn btn-o btn-sm" onclick="ayrilanlariSil()" style="margin-top:8px">Tümünü kalıcı sil</button></details>';
+}
+function ayrilanAktar(eski, yeni){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var db = vt();
+  if (db.salt_okunur){ alert('Geçmiş yıl salt okunurdur.'); return; }
+  var u = db.kullanicilar.find(function(x){ return x.rol === 'ogrenci' && x.ogrenci_no === yeni; });
+  if (!u) return;
+  if (eokulSonucCakisir(db, eski, yeni)){ alert('İki kayıtta aynı denemeye ait sonuç var, aktarılamadı.'); return; }
+  if (!confirm(u.ogrenci_adi + ': eski sonuçlar ' + yeni + ' numarasına aktarılsın mı?')) return;
+  eokulNoTasi(db, eski, yeni);
+  db.sonuclar.forEach(function(s){ if (s.ogrenci_no === yeni){ s.ogrenci_adi = u.ogrenci_adi; s.sinif = u.sinif; s.sube = u.sube; } });
+  vtKaydet(db);
+  ogrencileriYukle();
 }
 function ayrilanlariSil(){
   if (!yetkiliMi()) return yetkisizUyari();
