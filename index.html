@@ -1080,6 +1080,14 @@ input[type="file"]:hover{border-color:var(--accent);}
           <button class="btn btn-p" onclick="ogrManuelEkle()" style="margin-top:12px"><i class="fas fa-plus"></i> Öğrenci Ekle</button>
           <div id="ogr-mesaj" style="margin-top:10px"></div>
         </div>
+        <div class="kart" style="grid-column:1/-1">
+          <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-pdf"></i> e-Okul Sınıf Listesinden Yükle</div></div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px">e-Okul'dan aldığınız toplu sınıf listesi PDF'ini seçin. Dönem içinde tekrar yükleyebilirsiniz: durumu değişmeyenler korunur, yeniler eklenir, ayrılanların sonuçları saklanır. Onaylamadan hiçbir şey yazılmaz.</p>
+          <div class="fg"><label>Sınıf listesi (.pdf)</label><input type="file" id="eokul-dosya" accept=".pdf"></div>
+          <button class="btn btn-p" onclick="eokulIncele()"><i class="fas fa-search"></i> PDF'i İncele</button>
+          <div id="eokul-onizleme" style="margin-top:10px"></div>
+          <div id="ogr-ayrilan"></div>
+        </div>
         <div class="kart">
           <div class="k-baslik"><div class="k-baslik-sol"><i class="fas fa-file-excel"></i> Excel'den Toplu Yükle</div></div>
           <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px">Şablonu indirip doldurun. Aynı öğrenci numarası varsa bilgileri güncellenir.</p>
@@ -7852,7 +7860,8 @@ function ogrencileriYukle(){
   if (yAlan) yAlan.style.display = yetkili ? '' : 'none';
 
   // Filtre dropdown'larını doldur
-  const ogrListe = tumOgrenciler();
+  ayrilanListesiYaz();
+  const ogrListe = tumOgrenciler().filter(function(o){ return !ayrilanMi(o.ogrenci_no); });
   const sinifSet = [...new Set(ogrListe.map(function(o){return o.sinif;}).filter(Boolean))].sort();
   const subeSet  = [...new Set(ogrListe.map(function(o){return o.sube;}).filter(Boolean))].sort();
   var sFil = document.getElementById('ogr-sinif-fil');
@@ -8337,6 +8346,274 @@ function ogrSablonIndir(){
   ws2['!cols'] = [{wch:18},{wch:60}];
   XLSX.utils.book_append_sheet(wb, ws2, 'Açıklama');
   XLSX.writeFile(wb, 'ogrenci_listesi_sablon.xlsx');
+}
+
+// ── e-Okul sınıf listesi PDF'inden öğrenci yükleme ──
+var EOKUL_SONUC = null;
+
+// e-Okul PDF'lerinde Türkçe harfler ayrı parça geliyor ("Ad" + "ı"): bitişik parçaları birleştir
+function eokulSatirlar(sayfa){
+  var satirlar = [];
+  sayfa.it.slice().sort(function(a,b){ return b.y - a.y; }).forEach(function(i){
+    var s = satirlar[satirlar.length - 1];
+    if (s && s.y - i.y < 2) s.it.push(i); else satirlar.push({ y: i.y, it: [i] });
+  });
+  return satirlar.map(function(s){
+    var h = [];
+    s.it.sort(function(a,b){ return a.x - b.x; }).forEach(function(i){
+      var son = h[h.length - 1];
+      if (son && i.x - son.son < 1.5){ son.s += i.s; son.son = i.x + i.w; }
+      else h.push({ x: i.x, son: i.x + i.w, s: i.s });
+    });
+    return { y: s.y, h: h, t: h.map(function(x){ return x.s; }).join(' ') };
+  });
+}
+
+function eokulCozumle(sayfalar){
+  var ogrenciler = [], hata = [], uyari = [], siniflar = {}, sinif = null, sube = null, atla = false;
+  sayfalar.forEach(function(p){
+    var satirlar = eokulSatirlar(p);
+    var baslik = satirlar.find(function(s){ return /Şubesi\s+Sınıf\s+Listesi/i.test(s.t); });
+    if (baslik){
+      var sn = baslik.t.match(/(\d+)\s*\.\s*Sınıf/), sb = baslik.t.match(/\/\s*([^\/]+?)\s*Şubesi/);
+      atla = !sn || !sb;
+      if (atla) uyari.push('Sayfa ' + p.no + ' alınmadı: ' + baslik.t.replace(/\s*Sınıf Listesi.*$/, ''));
+      else { sinif = sn[1]; sube = sb[1].toLocaleUpperCase('tr'); }
+    }
+    if (atla) return;
+    var tablo = satirlar.find(function(s){ return /Öğrenci\s*No/.test(s.t) && /Soyad/.test(s.t); });
+    if (!tablo || !sinif){ hata.push('Sayfa ' + p.no + ' e-Okul sınıf listesine benzemiyor'); return; }
+    var sutun = function(re){ var h = tablo.h.find(function(x){ return re.test(x.s); }); return h ? h.x : null; };
+    var xNo = sutun(/Öğrenci/), xAd = sutun(/^Ad/), xSoyad = sutun(/^Soyad/), xCins = sutun(/^Cinsiyet/);
+    if (xNo === null || xAd === null || xSoyad === null || xCins === null){ hata.push('Sayfa ' + p.no + ': sütun başlıkları okunamadı'); return; }
+    var anahtar = sinif + '/' + sube;
+    var k = siniflar[anahtar] || (siniflar[anahtar] = { okunan: 0, toplam: null });
+    satirlar.forEach(function(s){
+      var toplam = s.t.match(/Toplam\s+Öğrenci\s+Sayısı\s*:?\s*(\d+)/);
+      if (toplam){ k.toplam = +toplam[1]; return; }
+      if (s.y >= tablo.y - 2) return;
+      var al = function(a, b){ return s.h.filter(function(x){ return x.x >= a && x.x < b; }).map(function(x){ return x.s; }).join(' ').trim(); };
+      if (!/^(Erkek|Kız)$/.test(al(xCins - 15, 1e4))) return;
+      var no = al(xNo - 15, xAd - 15), ad = (al(xAd - 15, xSoyad - 15) + ' ' + al(xSoyad - 15, xCins - 15)).replace(/\s+/g, ' ').trim();
+      if (!/^\d+$/.test(no) || !ad){ hata.push(anahtar + ': okunamayan satır "' + s.t + '"'); return; }
+      k.okunan++;
+      ogrenciler.push({ no: no, ad: ad, sinif: sinif, sube: sube });
+    });
+  });
+  // Her şubede okunan sayı, listenin altındaki toplamla aynı olmalı
+  Object.keys(siniflar).forEach(function(a){
+    var k = siniflar[a];
+    if (k.toplam === null) hata.push(a + ': toplam öğrenci sayısı okunamadı (sayfalar eksik olabilir)');
+    else if (k.toplam !== k.okunan) hata.push(a + ': listede ' + k.toplam + ' öğrenci yazıyor, ' + k.okunan + ' okundu');
+  });
+  var gorulen = {};
+  ogrenciler.forEach(function(o){
+    if (gorulen[o.no]) hata.push(o.no + ' numarası iki kez geçiyor (' + gorulen[o.no] + ' ve ' + o.ad + ')');
+    gorulen[o.no] = o.ad;
+  });
+  if (!ogrenciler.length) hata.push('PDF\'te öğrenci bulunamadı. e-Okul "Sınıf Listesi" PDF\'i olmalı.');
+  return { ogrenciler: ogrenciler, siniflar: siniflar, hata: hata, uyari: uyari };
+}
+
+// Sistemdeki kayıtlarla karşılaştır.
+// Ayrılan öğrencinin sonuçları "231-A1" gibi ayrı bir numarada saklanır; eski numara yeni öğrenciye kalır.
+function ayrilanMi(no){ return /-A\d+$/.test(String(no)); }
+
+function eokulAyniKisi(a, b){
+  var x = pdfSade(a || ''), y = pdfSade(b || '');
+  if (!x || !y || x === y) return true;
+  var kb = String(b).split(/\s+/).map(pdfSade);
+  if (String(a).split(/\s+/).map(pdfSade).filter(function(k){ return kb.indexOf(k) >= 0; }).length >= 2) return true;
+  // Küçük yazım farkı (en çok 2 harf)
+  var onceki = [], i, j;
+  for (j = 0; j <= y.length; j++) onceki[j] = j;
+  for (i = 1; i <= x.length; i++){
+    var satir = [i];
+    for (j = 1; j <= y.length; j++) satir[j] = Math.min(onceki[j] + 1, satir[j-1] + 1, onceki[j-1] + (x[i-1] === y[j-1] ? 0 : 1));
+    onceki = satir;
+  }
+  return onceki[y.length] <= 2;
+}
+
+// Numaraya göre sistemdeki kişiler: hesabı olanlar ve yalnız sonucu olanlar
+function eokulKisiler(db){
+  var k = {};
+  db.sonuclar.forEach(function(s){ k[s.ogrenci_no] = { no: s.ogrenci_no, ad: s.ogrenci_adi, sinif: String(s.sinif), sube: s.sube, hesap: null }; });
+  db.kullanicilar.forEach(function(u){
+    if (u.rol === 'ogrenci' && u.ogrenci_no) k[u.ogrenci_no] = { no: u.ogrenci_no, ad: u.ogrenci_adi, sinif: String(u.sinif), sube: u.sube, hesap: u };
+  });
+  return k;
+}
+
+function eokulKarsilastir(liste, db){
+  var f = { yeni: [], degisen: [], ayni: 0, cakisma: [], farkliAd: [], giden: [], disinda: [], donen: [], eksikSube: [] };
+  var kisiler = eokulKisiler(db), listede = {}, subeler = {};
+  liste.forEach(function(o){
+    listede[o.no] = true; subeler[o.sinif + '/' + o.sube] = true;
+    var m = kisiler[o.no];
+    if (db.kullanicilar.some(function(u){ return u.kullanici_adi === o.no && u.rol !== 'ogrenci'; })){ f.cakisma.push(o); return; }
+    if (m && !eokulAyniKisi(m.ad, o.ad)){ f.farkliAd.push({ o: o, eski: m }); return; }
+    if (!m){
+      var eski = Object.values(kisiler).find(function(a){ return ayrilanMi(a.no) && a.no.replace(/-A\d+$/, '') === o.no && eokulAyniKisi(a.ad, o.ad); });
+      if (eski) f.donen.push({ o: o, eski: eski }); else f.yeni.push(o);
+    }
+    else if (!m.hesap) f.yeni.push(o);
+    else if (m.ad === o.ad && m.sinif === o.sinif && m.sube === o.sube) f.ayni++;
+    else f.degisen.push({ o: o, eski: m });
+  });
+  var eksik = {};
+  Object.values(kisiler).forEach(function(a){
+    if (listede[a.no] || ayrilanMi(a.no)) return;
+    var s = a.sinif + '/' + a.sube;
+    if (subeler[s]) f.giden.push(a); else { f.disinda.push(a); if (a.hesap) eksik[s] = (eksik[s] || 0) + 1; }
+  });
+  f.eksikSube = Object.keys(eksik).map(function(s){ return s + ' (' + eksik[s] + ' öğrenci)'; });
+  return f;
+}
+
+// Kişiyi numarasından ayır: sonuçları ve fotoğrafı "no-A1" altına taşı, giriş hesabını kaldır
+function eokulAyir(db, no){
+  var n = 1;
+  while (db.sonuclar.some(function(s){ return s.ogrenci_no === no + '-A' + n; })) n++;
+  eokulNoTasi(db, no, no + '-A' + n);
+  db.kullanicilar = db.kullanicilar.filter(function(u){ return !(u.rol === 'ogrenci' && u.ogrenci_no === no); });
+}
+function eokulNoTasi(db, eski, yeni){
+  db.sonuclar.forEach(function(s){ if (s.ogrenci_no === eski) s.ogrenci_no = yeni; });
+  if (db.ogrenci_fotolari && db.ogrenci_fotolari[eski]){ db.ogrenci_fotolari[yeni] = db.ogrenci_fotolari[eski]; delete db.ogrenci_fotolari[eski]; }
+}
+
+async function eokulIncele(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var kap = document.getElementById('eokul-onizleme');
+  var dosya = document.getElementById('eokul-dosya').files[0];
+  EOKUL_SONUC = null;
+  if (!dosya){ kap.innerHTML = '<div class="alert a-k">Lütfen PDF dosyası seçin!</div>'; return; }
+  kap.innerHTML = '<div class="alert a-m"><i class="fas fa-spinner fa-spin"></i> PDF okunuyor...</div>';
+  var r;
+  try { r = eokulCozumle(await pdfSayfalari(dosya)); }
+  catch(e){ kap.innerHTML = '<div class="alert a-k">PDF okunamadı: ' + htmlKacis(e.message) + '</div>'; return; }
+  var liste = function(baslik, satirlar){
+    return satirlar.length ? '<details style="margin-top:8px;font-size:11.5px;color:var(--text-muted)"><summary style="cursor:pointer">' + baslik + ' (' + satirlar.length + ')</summary><ul style="margin:6px 0 0 18px">' +
+      satirlar.map(function(x){ return '<li>' + htmlKacis(x) + '</li>'; }).join('') + '</ul></details>' : '';
+  };
+  if (r.hata.length){
+    kap.innerHTML = '<div class="alert a-k">Dosya yüklenmedi: ' + r.hata.length + ' sorun bulundu.</div>' + liste('Sorunlar', r.hata);
+    return;
+  }
+  EOKUL_SONUC = r;
+  var db = vt(), f = eokulKarsilastir(r.ogrenciler, db);
+  var sonucSay = function(no){ var n = db.sonuclar.filter(function(s){ return s.ogrenci_no === no; }).length; return n ? n + ' sonucu var' : 'sonucu yok'; };
+  var satirStil = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--card-border);font-size:11.5px';
+  var ozet = Object.keys(r.siniflar).map(function(a){ return a + ' (' + r.siniflar[a].okunan + ')'; }).join(', ');
+  var html = '<div class="alert a-y"><i class="fas fa-check"></i> <strong>' + r.ogrenciler.length + '</strong> öğrenci okundu, şube toplamları tutuyor.</div>' +
+    '<div style="font-size:11.5px;color:var(--text-muted);line-height:1.7">' + htmlKacis(ozet) + '<br><strong>' + f.yeni.length + '</strong> yeni · <strong>' +
+    f.degisen.length + '</strong> güncellenecek · <strong>' + f.ayni + '</strong> aynı · <strong>' + f.donen.length + '</strong> geri dönen · <strong>' + f.giden.length + '</strong> listede yok</div>';
+  if (f.farkliAd.length) html += '<div class="alert a-k" style="margin-top:8px">' + f.farkliAd.length + ' numarada ad farklı. Her biri için seçin:</div>' +
+    f.farkliAd.map(function(d, i){
+      return '<div style="' + satirStil + '"><span>' + htmlKacis(d.o.no + ': ' + (d.eski.ad || '—') + ' → ' + d.o.ad) + '</span>' +
+        '<select class="eokul-ad" data-i="' + i + '" style="font-size:11.5px;padding:4px 8px;background:var(--input-bg);border:1px solid var(--card-border);border-radius:6px;color:var(--text)">' +
+        '<option value="">— Seçin —</option><option value="ayni">Aynı kişi (ad düzeltmesi)</option><option value="yeni">Yeni öğrenci (eskisi ayrıldı)</option></select></div>';
+    }).join('');
+  if (f.giden.length) html += '<div style="margin-top:10px;font-size:12px"><strong>Listede olmayanlar:</strong> işaretli olanlar "Ayrıldı" olur (giriş yapamaz, sonuçları saklanır).</div>' +
+    f.giden.map(function(a, i){
+      var ayniAd = r.ogrenciler.find(function(o){ return o.no !== a.no && pdfSade(o.ad) === pdfSade(a.ad || ''); });
+      return '<label style="' + satirStil + '"><input type="checkbox" class="eokul-giden" data-i="' + i + '"' + (ayniAd ? '' : ' checked') + ' style="width:auto"> <span>' +
+        htmlKacis(a.no + ' ' + (a.ad || '') + ' ' + a.sinif + '/' + a.sube) + ' · ' + sonucSay(a.no) +
+        (ayniAd ? ' · <strong>dikkat: listede aynı adla ' + htmlKacis(ayniAd.no) + ' numarası var</strong>' : '') + '</span></label>';
+    }).join('');
+  if (f.eksikSube.length) html += '<div class="alert a-m" style="margin-top:8px">Şu şubeler PDF\'te hiç yok, öğrencilerine dokunulmayacak: ' + htmlKacis(f.eksikSube.join(', ')) + '</div>';
+  html += liste('Güncellenecekler', f.degisen.map(function(d){
+      return d.o.no + ': ' + (d.eski.ad || '—') + ' ' + d.eski.sinif + '/' + d.eski.sube + ' → ' + d.o.ad + ' ' + d.o.sinif + '/' + d.o.sube; })) +
+    liste('Geri dönenler (eski sonuçları geri bağlanır)', f.donen.map(function(d){ return d.o.no + ' ' + d.o.ad; })) +
+    liste('Eklenmeyecek: numara başka bir hesabın kullanıcı adı', f.cakisma.map(function(o){ return o.no + ' ' + o.ad; })) +
+    liste('Notlar', r.uyari);
+  if (f.yeni.length + f.degisen.length + f.giden.length + f.farkliAd.length + f.donen.length)
+    html += '<div><button class="btn btn-p" onclick="eokulOnayla()" style="margin-top:10px"><i class="fas fa-cloud-upload-alt"></i> Onayla ve Yükle</button></div>';
+  else html += '<div class="alert a-m" style="margin-top:8px">Yapılacak değişiklik yok.</div>';
+  kap.innerHTML = html;
+}
+
+async function eokulOnayla(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  if (!EOKUL_SONUC) return;
+  var db = vt();
+  if (db.salt_okunur){ alert('Geçmiş yıla öğrenci yüklenemez. Üstten güncel yılı seçin.'); return; }
+  var f = eokulKarsilastir(EOKUL_SONUC.ogrenciler, db);
+  var secimler = Array.from(document.querySelectorAll('.eokul-ad'));
+  if (secimler.length !== f.farkliAd.length){ alert('Liste değişmiş. PDF\'i yeniden inceleyin.'); return; }
+  if (secimler.some(function(s){ return !s.value; })){ alert('Adı farklı olan her numara için "aynı kişi" ya da "yeni öğrenci" seçin.'); return; }
+  var giden = Array.from(document.querySelectorAll('.eokul-giden:checked')).map(function(c){ return f.giden[+c.dataset.i]; });
+  var degisecekAd = secimler.filter(function(s){ return s.value === 'yeni'; }).map(function(s){ return f.farkliAd[+s.dataset.i].eski; });
+  var ayrilacak = giden.concat(degisecekAd);
+  if (ayrilacak.length && !confirm(ayrilacak.length + ' öğrenci "Ayrıldı" olarak işaretlenecek:\n\n' +
+      ayrilacak.slice(0,12).map(function(a){ return a.no + ' ' + (a.ad || ''); }).join('\n') + (ayrilacak.length > 12 ? '\n...' : '') +
+      '\n\nSonuçları saklanır. Devam edilsin mi?')) return;
+
+  ayrilacak.forEach(function(a){ eokulAyir(db, a.no); });
+  f.donen.forEach(function(d){ eokulNoTasi(db, d.eski.no, d.o.no); });
+  // Ekleme ve güncelleme: ayrılanlar taşındıktan sonra yeniden karşılaştırılır
+  var ayniSecilen = {};
+  secimler.forEach(function(s){ if (s.value === 'ayni') ayniSecilen[f.farkliAd[+s.dataset.i].o.no] = true; });
+  var cakisan = {}; f.cakisma.forEach(function(o){ cakisan[o.no] = true; });
+  var eklenen = 0, guncellenen = 0;
+  EOKUL_SONUC.ogrenciler.forEach(function(o){
+    if (cakisan[o.no]) return;
+    var u = db.kullanicilar.find(function(x){ return x.rol === 'ogrenci' && x.ogrenci_no === o.no; });
+    if (!u){
+      db._sid = (db._sid || 0) + 1;
+      // Kullanıcı adı ve ilk şifre öğrenci numarası
+      db.kullanicilar.push({ id: db._sid, kullanici_adi: o.no, sifre: sha256(o.no), rol: 'ogrenci', ogrenci_no: o.no, ogrenci_adi: o.ad, sinif: o.sinif, sube: o.sube });
+      // Sunucu zaman aşımına düşmesin diye 100'erli parçalar halinde kaydedilir
+      if (++eklenen % 100 === 0) vtKaydet(db);
+    } else if (u.ogrenci_adi !== o.ad || String(u.sinif) !== o.sinif || u.sube !== o.sube || ayniSecilen[o.no]){
+      u.ogrenci_adi = o.ad; u.sinif = o.sinif; u.sube = o.sube;   // şifre korunur
+      guncellenen++;
+    }
+    db.sonuclar.forEach(function(s){
+      if (s.ogrenci_no === o.no){ s.ogrenci_adi = o.ad; s.sinif = o.sinif; s.sube = o.sube; }
+    });
+  });
+  vtKaydet(db);
+  EOKUL_SONUC = null;
+  document.getElementById('eokul-dosya').value = '';
+  var kap = document.getElementById('eokul-onizleme'), okulId = AKTIF_OKUL_ID;
+  kap.innerHTML = '<div class="alert a-m"><i class="fas fa-spinner fa-spin"></i> Kaydediliyor, sayfayı kapatmayın...</div>';
+  await _sbKuyruk;
+  var kayitli = _anlik[okulId] && db.kullanicilar.every(function(u){ return _anlik[okulId].kullanicilar.has(u.id); });
+  if (!kayitli){ kap.innerHTML = '<div class="alert a-k">Kayıt tamamlanamadı. Sayfayı yenileyip PDF\'i yeniden yükleyin; kaydedilenler tekrar eklenmez.</div>'; return; }
+  kap.innerHTML = '<div class="alert a-y"><i class="fas fa-check-circle"></i> <strong>' + eklenen +
+    '</strong> öğrenci eklendi, <strong>' + guncellenen + '</strong> güncellendi, <strong>' + ayrilacak.length + '</strong> ayrıldı olarak işaretlendi.</div>';
+  // Sınıf/şube filtreleri yeni listeye göre yeniden dolsun
+  ['ogr-sinif-fil','ogr-sube-fil'].forEach(function(id){ var el = document.getElementById(id); el.innerHTML = '<option value=""></option>'; });
+  ogrencileriYukle();
+}
+
+// Ayrılan öğrenciler: sonuçları duruyor, hesapları yok
+function ayrilanListesiYaz(){
+  var kap = document.getElementById('ogr-ayrilan');
+  if (!kap) return;
+  var db = vt(), l = tumOgrenciler().filter(function(o){ return ayrilanMi(o.ogrenci_no); });
+  if (!l.length){ kap.innerHTML = ''; return; }
+  kap.innerHTML = '<details style="margin-top:12px;font-size:11.5px"><summary style="cursor:pointer">Ayrılan öğrenciler (' + l.length + ')</summary>' +
+    l.map(function(o){
+      var n = db.sonuclar.filter(function(s){ return s.ogrenci_no === o.ogrenci_no; }).length;
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--card-border)"><span>' +
+        htmlKacis(o.ogrenci_no.replace(/-A\d+$/, '') + ' ' + (o.ogrenci_adi || '') + ' ' + o.sinif + '/' + o.sube) + ' · ' + n + ' sonuç</span>' +
+        '<button class="btn btn-o btn-sm" onclick="ogrSil(\'' + htmlKacis(o.ogrenci_no) + '\')">Kalıcı sil</button></div>';
+    }).join('') +
+    '<button class="btn btn-o btn-sm" onclick="ayrilanlariSil()" style="margin-top:8px">Tümünü kalıcı sil</button></details>';
+}
+function ayrilanlariSil(){
+  if (!yetkiliMi()) return yetkisizUyari();
+  var db = vt();
+  if (db.salt_okunur){ alert('Geçmiş yıl salt okunurdur.'); return; }
+  var n = db.sonuclar.filter(function(s){ return ayrilanMi(s.ogrenci_no); }).length;
+  if (!confirm('Ayrılan öğrencilerin ' + n + ' sınav sonucu KALICI olarak silinecek. Geri alınamaz. Devam edilsin mi?')) return;
+  db.sonuclar = db.sonuclar.filter(function(s){ return !ayrilanMi(s.ogrenci_no); });
+  Object.keys(db.ogrenci_fotolari || {}).forEach(function(no){ if (ayrilanMi(no)) delete db.ogrenci_fotolari[no]; });
+  vtKaydet(db);
+  ogrencileriYukle();
 }
 
 function ogrExcelYukle(){
