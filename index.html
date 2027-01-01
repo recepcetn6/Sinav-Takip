@@ -12788,5 +12788,139 @@ document.addEventListener('mousemove',function(e){
   <div class="tip-satir"><span class="tip-lbl" id="db-tip-l2"></span><span class="tip-val" id="db-tip-v2"></span></div>
   <div class="tip-fark"><span class="tip-lbl">Değişim</span><span class="tip-val" id="db-tip-fark"></span></div>
 </div>
+<!-- YENİ TASARIM BAŞI (bu blok silinirse uygulama eski görünümüne döner) -->
+<style id="yeni-tasarim">
+.nav-grup{display:none;}
+.btn-tasarim{background:none;border:1px solid var(--card-border);border-radius:8px;color:var(--text-muted);padding:7px 12px;font-size:12px;font-family:'Sora',sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.btn-tasarim:hover{border-color:var(--accent);color:var(--accent);}
+@media(max-width:768px){.btn-tasarim span{display:none;}}
+
+/* ---------- genel ---------- */
+html.yeni body{-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;}
+html.yeni ::selection{background:rgba(232,168,56,.35);}
+html.yeni button:focus-visible,html.yeni a:focus-visible,html.yeni summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+html.yeni #yil-cubugu select{background:var(--input-bg);color:var(--text);border:1px solid var(--card-border);border-radius:8px;font-family:'Sora',sans-serif;}
+html.yeni main{padding:28px 32px 48px;max-width:1280px;min-width:0;}
+html.yeni header{background:rgba(15,30,53,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+
+/* ---------- kartlar ---------- */
+html.yeni .kart{border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px -16px rgba(0,0,0,.5);}
+html.yeni .k-baslik{font-size:16px;flex-wrap:wrap;gap:10px;padding-bottom:14px;border-bottom:1px solid rgba(30,61,96,.7);}
+html.yeni .k-baslik-sol{gap:10px;}
+html.yeni .k-baslik-sol>i{width:32px;height:32px;border-radius:9px;background:rgba(232,168,56,.13);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+html.yeni .stat-kart{border-radius:16px;padding:18px;position:relative;overflow:hidden;transition:border-color .2s,transform .2s;}
+html.yeni .stat-kart::after{content:'';position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--accent);opacity:.8;}
+html.yeni .stat-kart:hover{border-color:var(--navy-light);transform:translateY(-2px);}
+html.yeni .s-label{text-transform:none;letter-spacing:0;font-size:12.5px;}
+html.yeni .s-deger{font-size:28px;line-height:1.2;}
+
+/* ---------- düğme ve form ---------- */
+html.yeni .btn{min-height:38px;border-radius:10px;justify-content:center;}
+html.yeni .btn-sm{min-height:32px;border-radius:8px;}
+html.yeni .btn-o{color:var(--text);background:rgba(255,255,255,.03);}
+html.yeni .fg label{text-transform:none;letter-spacing:0;font-size:13px;color:#b6c6d9;}
+html.yeni input:not([type=file]):not([type=checkbox]):not([type=radio]):focus,html.yeni select:focus,html.yeni textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,168,56,.18);outline:none;}
+html.yeni .toolbar select,html.yeni .dn-arac input,html.yeni .dn-arac select{min-height:38px;border-radius:10px;}
+
+/* ---------- tablolar ---------- */
+html.yeni .tablo-kap{border:1px solid var(--card-border);border-radius:12px;}
+html.yeni th{text-transform:none;letter-spacing:0;font-size:12px;color:#b6c6d9;background:#1a3556;}
+html.yeni .tablo-kap tbody tr:nth-child(even) td{background:rgba(255,255,255,.022);}
+html.yeni tbody tr:hover td{background:rgba(232,168,56,.07);}
+
+/* ---------- listeler ve pencereler ---------- */
+html.yeni .d-kart,html.yeni .dn-sat,html.yeni .kz-ders,html.yeni .inc-ogr-kart{border-radius:12px;}
+html.yeni .dn-sat:hover{border-color:var(--navy-light);border-left-color:var(--dn-renk);background:#13243d;}
+html.yeni .ders-kart{background:var(--input-bg);border-radius:14px;}
+html.yeni .modal{border-radius:18px;}
+html.yeni .bos{border:1px dashed var(--card-border);border-radius:14px;}
+
+html.yeni .fg label.sd-checkbox{display:flex;margin:0;}
+html.yeni .sd-checkbox input{width:auto;}
+html.yeni .sd-bos,html.yeni .sd-bos-sira{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;}
+html.yeni .sd-bos i,html.yeni .sd-bos-sira i{display:inline-block;margin:0;font-size:22px;}
+
+/* ---------- giriş ---------- */
+html.yeni .giris-kart{border-radius:24px;border-top:3px solid var(--accent);}
+
+/* ---------- geniş ekran: sol menü ---------- */
+@media(min-width:1024px){
+  html.yeni #ana-ekran{padding-left:244px;}
+  html.yeni #nav-bar{position:fixed;left:0;top:0;bottom:0;width:244px;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:0 12px 20px;border-bottom:none;border-right:1px solid var(--card-border);background:#12233b;overflow-y:auto;z-index:110;}
+  html.yeni #nav-bar::before{content:'📊  Sınav Takip';display:flex;align-items:center;flex-shrink:0;height:64px;padding:0 10px;margin-bottom:8px;font-size:16px;font-weight:700;color:var(--white);border-bottom:1px solid var(--card-border);white-space:pre;}
+  html.yeni header .logo-mini,html.yeni header .h-sol h2{display:none;}
+  html.yeni header .okul-et{margin-left:0;font-size:13px;padding:6px 12px;}
+  html.yeni .nav-grup{display:block;flex-shrink:0;font-size:10.5px;font-weight:700;letter-spacing:.9px;color:#6f86a3;padding:14px 12px 5px;}
+  html.yeni .nav-btn{flex-shrink:0;width:100%;text-align:left;border:none;border-radius:10px;padding:10px 12px;gap:11px;font-size:13px;position:relative;}
+  html.yeni .nav-btn i{width:18px;text-align:center;font-size:14px;}
+  html.yeni .nav-btn:hover{background:rgba(255,255,255,.05);}
+  html.yeni .nav-btn.aktif{background:rgba(232,168,56,.14);color:var(--accent);font-weight:600;}
+  html.yeni .nav-btn.aktif::before{content:'';position:absolute;left:-12px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--accent);}
+}
+/* ---------- telefon ve tablet: alt menü ---------- */
+@media(max-width:1023px){
+  html.yeni #nav-bar{position:fixed;left:0;right:0;bottom:0;flex-wrap:nowrap;justify-content:safe center;gap:2px;overflow-x:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-bottom:none;border-top:1px solid var(--card-border);background:#12233b;z-index:110;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  html.yeni #nav-bar::-webkit-scrollbar{display:none;}
+  html.yeni .nav-btn{flex:1 0 auto;min-width:72px;flex-direction:column;justify-content:center;gap:4px;border:none;border-radius:10px;padding:8px 9px;font-size:10.5px;white-space:nowrap;}
+  html.yeni .nav-btn i{font-size:17px;}
+  html.yeni .nav-btn.aktif{background:rgba(232,168,56,.15);color:var(--accent);font-weight:600;}
+  html.yeni main{padding:16px 12px 96px;}
+  html.yeni .kart{padding:16px 14px;}
+}
+</style>
+<script>
+(function(){
+  var kok = document.documentElement, nav = document.getElementById('nav-bar');
+  var GRUPLAR = [
+    ['GENEL', ['panel','takvim']],
+    ['SINAVLAR', ['denemeler','yukle','takvim-yonetim']],
+    ['ÖĞRENCİLER', ['ogrenciler','incele','ogr-karsilastir']],
+    ['RAPORLAR', ['ortalamalar','ders-rapor','kazanim','tum-sonuclar']],
+    ['YÖNETİM', ['ogretmen-yonetim','ayarlar']]
+  ];
+  var secim = 'yeni';
+  try { secim = localStorage.getItem('tasarim') || 'yeni'; } catch(e){}
+  var asilSira = [];
+  var izle = new MutationObserver(function(){ asilSira = [].slice.call(nav.querySelectorAll('.nav-btn')); duzenle(); });
+
+  function duzenle(){
+    izle.disconnect();
+    nav.querySelectorAll('.nav-grup').forEach(function(x){ x.remove(); });
+    asilSira.forEach(function(b){ nav.appendChild(b); });
+    if (kok.classList.contains('yeni') && nav.querySelector('[data-s="panel"]')){
+      GRUPLAR.forEach(function(g){
+        var dugmeler = g[1].map(function(s){ return nav.querySelector('[data-s="' + s + '"]'); }).filter(Boolean);
+        if (!dugmeler.length) return;
+        var baslik = document.createElement('div');
+        baslik.className = 'nav-grup'; baslik.textContent = g[0];
+        nav.appendChild(baslik);
+        dugmeler.forEach(function(b){ nav.appendChild(b); });
+      });
+    }
+    izle.observe(nav, { childList: true });
+  }
+
+  var dugme = document.createElement('button');
+  dugme.type = 'button'; dugme.className = 'btn-tasarim'; dugme.id = 'btn-tasarim';
+  function uygula(){
+    kok.classList.toggle('yeni', secim === 'yeni');
+    var ad = secim === 'yeni' ? 'Klasik görünüm' : 'Yeni görünüm';
+    dugme.innerHTML = '<i class="fas fa-palette"></i> <span>' + ad + '</span>';
+    dugme.title = ad;
+    duzenle();
+  }
+  dugme.onclick = function(){
+    secim = secim === 'yeni' ? 'klasik' : 'yeni';
+    try { localStorage.setItem('tasarim', secim); } catch(e){}
+    uygula();
+  };
+  var cikis = document.querySelector('header .btn-cikis');
+  cikis.parentNode.insertBefore(dugme, cikis);
+  nav.addEventListener('click', function(e){ if (kok.classList.contains('yeni') && e.target.closest('.nav-btn')) window.scrollTo(0, 0); });
+  asilSira = [].slice.call(nav.querySelectorAll('.nav-btn'));
+  uygula();
+})();
+</script>
+<!-- YENİ TASARIM SONU -->
 </body>
 </html>
