@@ -4566,8 +4566,6 @@ function gelisimYukle(){
   // Önceki öğrenciden kalmasın diye erken çıkışlardan önce doldurulur
   document.getElementById('gel-kazanim').innerHTML=kzDurumKarti(ogrNo);
   if(!tumDenemeler.length) return;
-  const etiketler=tumDenemeler.map(d=>d.deneme_adi);
-
   const sonucMap={};
   db.sonuclar.filter(r=>r.ogrenci_no===ogrNo).forEach(r=>{ sonucMap[r.deneme_id]=r; });
   const katilanDenemeler=tumDenemeler.filter(d=>sonucMap[d.id]);
@@ -4716,18 +4714,20 @@ function gelisimYukle(){
   ].map(c=>'<div class="gel-stat-chip"><div class="gel-stat-chip-val" style="color:'+c.c+'">'+c.v+'</div><div class="gel-stat-chip-lbl">'+c.l+'</div></div>').join('');
 
   // ── Ana puan grafiği — gradient area + sınıf ort. çizgisi ──
-  const puanlar=tumDenemeler.map(d=>{ const s=sonucMap[d.id]; return s!=null?(s.puan||null):null; });
-  const sinifPuanOrt=tumDenemeler.map(d=>{
+  // Yalnız öğrencinin girdiği (ve puanı olan) denemeler: başka sınıfların denemeleri grafiği kesmesin
+  const puanDenemeleri=katilanDenemeler.filter(d=>sonucMap[d.id].puan>0);
+  const puanlar=puanDenemeleri.map(d=>sonucMap[d.id].puan);
+  const sinifPuanOrt=puanDenemeleri.map(d=>{
     const kats=db.sonuclar.filter(r=>r.deneme_id===d.id&&(!ogrSinif||r.sinif===ogrSinif)&&(!ogrSube||r.sube===ogrSube));
     return puanlilar(kats).length?+puanOrt(kats).toFixed(0):null;
   });
-  const okulPuanOrt=tumDenemeler.map(d=>{
+  const okulPuanOrt=puanDenemeleri.map(d=>{
     const kats=db.sonuclar.filter(r=>r.deneme_id===d.id);
     return puanlilar(kats).length?+puanOrt(kats).toFixed(0):null;
   });
   grafikOlustur('g-puan',{
     type:'line',
-    data:{labels:etiketler,datasets:[
+    data:{labels:puanDenemeleri.map(d=>d.deneme_adi),datasets:[
       {label:'Puanınız',data:puanlar,spanGaps:true,
         borderColor:'#e8a838',
         backgroundColor:ctx=>{
@@ -4779,10 +4779,11 @@ function gelisimYukle(){
   });
 
   // ── Sıralama grafiği ──
-  const siralamalar=tumDenemeler.map(d=>{ const s=sonucMap[d.id]; return s!=null?(s.kurum_siralama||null):null; });
+  const siraDenemeleri=katilanDenemeler.filter(d=>sonucMap[d.id].kurum_siralama>0);
+  const siralamalar=siraDenemeleri.map(d=>sonucMap[d.id].kurum_siralama);
   grafikOlustur('g-siralama',{
     type:'line',
-    data:{labels:etiketler,datasets:[{
+    data:{labels:siraDenemeleri.map(d=>d.deneme_adi),datasets:[{
       label:'Kurum Sıralaması',data:siralamalar,
       borderColor:'#a855f7',
       backgroundColor:ctx=>{
