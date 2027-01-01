@@ -6901,7 +6901,7 @@ function pdfKarneAna(p, tur){
   var o = { no: '', ad: '', sinif: '', sube: '', d: [], y: [], n: [], puan: null, puansiz: true, sira: 0, snf: 0, kurum: 0, genel: 0 };
   var soru = [];
   if (tur === 'karneA1'){
-    var kim = p.it.find(function(i){ return /^\d\/[A-ZÇĞİÖŞÜ]{1,2} - \d+$/.test(i.s); });
+    var kim = p.it.find(function(i){ return /^\d\/[A-ZÇĞİÖŞÜ0]{1,2} - \d+$/.test(i.s); });
     if (!kim) return null;
     var m = kim.s.match(/^(\d)\/(\S+) - (\d+)$/);
     o.sinif = m[1]; o.sube = m[2]; o.no = m[3];
@@ -6975,22 +6975,22 @@ function pdfKarneAna(p, tur){
       o.snf = sira('Snf'); o.kurum = sira('Kurum'); o.genel = sira('Genel');
     }
   }
-  if (!o.ad) return null;
+  if (!o.ad) o.ad = 'ADSIZ KARNE';
   o.soru = soru;
   return o;
 }
 
 // 1. yayınevi: karnenin ikinci sayfasında her sorunun kazanımı ve +/- işareti
 function pdfKarneA2(p, karne, hata){
-  var dersler = ['TÜRKÇE','İNKILAP','DİN','İNGİLİZCE','MATEMATİK','FEN'];
+  var dersler = ['TÜRKÇE','İNKILAP','DİN','İNGİLİZCE','MATEMATİK','FEN'], digerDers = { 1: 'SOSYAL' };
   var devam = null;
   [[20,205],[206,390],[391,580]].forEach(function(b){
     var col = p.it.filter(function(i){ return i.x >= b[0] && i.x < b[1]; });
     var bas = col.map(function(i){
-      return { y: i.y, k: dersler.findIndex(function(d){ return i.s.indexOf(d) === 0 && /\([A-D]\)$/.test(i.s); }) };
+      return { y: i.y, k: dersler.findIndex(function(d, n){ return (i.s.indexOf(d) === 0 || (digerDers[n] && i.s.indexOf(digerDers[n]) === 0)) && /\([A-D]\)$/.test(i.s); }) };
     }).filter(function(o){ return o.k >= 0; }).sort(function(a,c){ return a.y - c.y; });
     col.forEach(function(c){
-      var m = c.s.match(/^(İTA|DKAB|MAT|SB|FB|T|M|F|D|E)(\.[DOKY])?\.[5-8](\.\d+)+\./);
+      var m = c.s.match(/^(İTA|DKAB|ENG|MAT|SB|FB|T|M|F|D|E)(\.[DOKYS])?\.[5-8](\.R?\d+)+\./);
       if (!m) return;
       var ust = bas.find(function(o){ return o.y > c.y; });
       var k = ust ? ust.k : devam;
@@ -7042,7 +7042,9 @@ function pdfKazanimEsle57(k){
       });
     }
     var aranan = onek + PDF_SINIF + '|' + pdfSade(k.ad);
-    kod = MEB_KAZANIM_57[k.kod] ? k.kod : (PDF_MEB_AD_57[aranan] || '');
+    // Yayınevleri MEB'de olmayan kendi numaralarını da kullanıyor: kod ancak ad da tutuyorsa kabul edilir
+    var kodTutar = MEB_KAZANIM_57[k.kod] && pdfSade(MEB_KAZANIM_57[k.kod]).indexOf(pdfSade(k.ad)) === 0;
+    kod = kodTutar ? k.kod : (PDF_MEB_AD_57[aranan] || '');
     if (!kod && pdfSade(k.ad).length > 40){   // uzun adlar PDF'te sonu kesik olabiliyor
       var es = Object.keys(PDF_MEB_AD_57).filter(function(a){ return a.indexOf(aranan) === 0; });
       if (es.length === 1) kod = PDF_MEB_AD_57[es[0]];
@@ -7098,7 +7100,7 @@ async function pdfCozumle(dosyalar){
         if (!es.snf && o.snf) es.snf = o.snf;
       });
     } else if (tur === 'karneA1'){
-      var kim = p.it.map(function(x){ return x.s.match(/^\d\/[A-ZÇĞİÖŞÜ]{1,2} - (\d+)$/); }).find(Boolean);
+      var kim = p.it.map(function(x){ return x.s.match(/^\d\/[A-ZÇĞİÖŞÜ0]{1,2} - (\d+)$/); }).find(Boolean);
       if (!kim){ hata.push(p.ad + ' s.' + p.no + ': öğrenci numarası okunamadı'); acikKarne = null; return; }
       acikKarne = pdfBosKarne(); acikKarne.no = kim[1];
       acikKarne.ana = pdfKarneAna(p, tur); acikKarne.yer = p.ad + ' s.' + p.no;
@@ -7129,6 +7131,8 @@ async function pdfCozumle(dosyalar){
   tekrarlar.forEach(function(t){ if (!varSira[t.sira]){ varSira[t.sira] = true; dolgu.push(t); } });
   var cift = dolgu.map(function(t){ return t.o.no + ' ' + t.o.ad; });
   ciftKarne.forEach(function(x){ if (!cift.some(function(c){ return c === x; })) cift.push(x); });
+  var adsiz = karneler.filter(function(k){ return k.ana && k.ana.ad === 'ADSIZ KARNE'; });
+  if (adsiz.length) uyari.push('Adı basılmamış ' + adsiz.length + ' karne var, numarasından eşleştirilecek (kontrol edin): ' + adsiz.map(function(k){ return k.no; }).join(', '));
   if (cift.length) uyari.push('PDF\'te iki kez basılmış öğrenci (bir kez yüklenecek): ' + cift.join(', '));
 
   // Sınıf düzeyi ve ders başına soru sayısı
